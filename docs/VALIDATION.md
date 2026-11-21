@@ -93,3 +93,11 @@ Results:
 - Local generated WAVs, results, screenshots and capture logs stay under ignored `outputs/`; only the original tooling, template and documentation are committed.
 
 A second evaluation of the same synthetic inputs into `evaluation_final/` exercised the standalone evaluate command and produced the report used for visual QA. Existing output directories were never overwritten.
+
+
+## Local toolchain cleanup — November 21, 2026
+
+- At the maintainer's request, removed `.tools/arduino/` and `.tools/arm-gnu-toolchain-14.3.rel1/`, reclaiming approximately 7.93 GiB. The small local `.tools/arduino-cli.yaml` configuration is retained.
+- Before and after removal, SHA-256 checks matched for all 43 tracked files and all 276 regular files under `build/`. Existing source, validation evidence, compiled firmware, `.deps/` and generated experiment outputs remain in place. This record was appended after that comparison.
+- No source changes, new firmware builds, flashing, hardware tests or sensing measurements were performed in this cleanup.
+- Before resuming target builds, reinstall Arm GNU Toolchain 14.3.Rel1 (GCC 14.3.1) and the documented Arduino ESP32 core 3.3.2 as applicable. Follow `firmware/stm32c5/README.md` and `firmware/xiao_sense/README.md`; ensure the local Arduino YAML paths match the current checkout.
