@@ -22,3 +22,7 @@
 #indicator .lit[data-led="LD3"] { color: #79baff }
 #indicator .lit::before { background: currentColor; border-color: currentColor }
 #ledNote { color: #c1cfdf }
+
+#shadow { margin-bottom: 18px; border-left: 3px solid #64d6cf }
+#shadow[hidden] { display: none }
+#shadowScore { color: #d3dfea; font-variant-numeric: tabular-nums }

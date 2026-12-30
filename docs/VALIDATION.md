@@ -1,5 +1,292 @@
 # Validation status
 
+## ae_v3 B revision
+
+**December 30, 2026, UTC+8. Offline development only.** Compared the [revised B policy](AE_V3.md) with `dfb8f16` on the P1S job below. The network weights, eleven B profiles, ranges and gaps stayed fixed. The job informed both profile selection and policy changes. These are paired regression results on development data. The revision has no independent-job or hardware validation. No raw audio, target connection, reset, programming or printer action was needed.
+
+| Replay measure | Previous B | Revised B |
+| --- | ---: | ---: |
+| Running windows across 13 separate attachments | 80,568 / 116,484 (69.17%) | 98,628 / 116,484 (84.67%) |
+| Attachments reaching running | 2 / 13 | 3 / 13 |
+| Finishing alert episodes and red windows | 1 episode, 638 windows | 0 episodes, 0 windows |
+| Five-minute probes reaching running | 14 / 15 | 15 / 15 |
+| Running windows in these overlapping probes | 44,486 / 70,110 (63.45%) | 54,408 / 70,110 (77.60%) |
+| Median time to running among successful probes | 71.94 s | 34.46 s |
+
+The final 69,916-window attachment had identical commands and scores for its first 69,278 windows. In the 963-window finishing interval, revised B spent 325 windows running normally, 568 in blue confirmation from 23:23:43.908 and 70 in green idle from 23:24:20.358. Both replays had identical boot diagnostics throughout. The previous 40.94 s of red became 36.45 s unconfirmed and 4.49 s idle. Only those last 4.49 s support the observed return to idle. The decision preceded the Studio completion observation by about two seconds. A quiet pause or an unexpected stop can resemble finishing.
+
+Most of the operating coverage gain came from one earlier attachment gaining 17,685 running windows. Ten attachments still never armed. Count these in the denominator and keep restart probes separate. Eight probes improved, five tied and two were slower (22:00 by 5.01 s and 22:25 by 84.52 s). The slowest revised probe took 204.58 s at 22:45. Durations use 1,024 samples at 15,957 Hz per window starting at the first feature, excluding microphone warmup. The unknown sound, refill notification interval and door event all remained in active normal monitoring. There is no evidence of spool detection.
+
+### Controls and reproduction
+
+- The [pinned regression command](AE_V3.md#fast-regression-before-a-board-trial) ran 28 cases in 5.60 s. A second manifest added `expect_cooldown` to the same finishing interval and `min_armed_cases=15` to the restart group. The previous B failed both new conditions. The revision passed in 5.45 s with identical case results to the pinned run. The door interval retained `expect_normal`. All 191 evidence hashes matched before and after.
+- For a synthetic stress check, use a copy of the final attachment's first 11,240 feature vectors. From zero-based offset 1,700, perturb 40 of every 159 windows, 60 trials per variant. Both versions alerted during 60/60 trials each for band 4 down 20 dB, band 11 down 12 dB, and all bands down 12 dB with or without the same RMS change. The revision briefly entered blue on each matched RMS drop. Both alerted in only 6/60 trials for all bands up 12 dB with or without the same RMS change. Reducing the band 4 perturbation to ten windows produced zero alerts in both versions. All trials returned to running normal by the end of their 159 windows. These tests measure responses to modified features. They cannot establish fault sensitivity.
+- Apple Clang 21.0.0, CMake 4.1.2 and Python 3.12.8. `cmake --build` and `ctest --test-dir ... --output-on-failure` passed 26/26 in each of the native and ASan/UBSan trees. `node --check host/openfault/web/app.js` passed with Node 24.24.0.
+- Two fresh [RAM builds](AE_V3.md#reproducible-local-build) with Arm GNU 14.3.Rel1 and STM32CubeC5 2.1.0 produced byte-identical images, SHA-256 `7205942ae76bafba9a28cbbad923fb21ef9ff5ff3d5dd6f4285a8671821c9833`. The link used 32,528 bytes of text, 104 bytes of data and 63,000 bytes of BSS. Timing, stack margin and LED behavior on C5 remain unmeasured.
+
+## P1S monitoring through completion and ae_v3 regression
+
+**December 30, 2026, UTC+8.** Bambu Studio showed the same print at 21% on layer 3 at 21:14:55, finishing at 99% on layer 110 at 23:24:03, and complete at 100%, 110/110 at 23:24:22. The final nozzle and bed targets were zero. These times denote observations. Of 54 observations, 50 were within 250 ms of a received C5 feature, 41 matched the Mac reference and 53 matched at least one stream. UI lag is unknown. Neither source stored raw audio. No printer commands, target writes, debug resets or protection changes were made during this continuation.
+
+### Measured streams
+
+- The earlier capture ended at 20:52:39. After a gap of about 22.5 minutes, the new 230400 baud attachment ran from 21:15:10 to 21:28:47. The original ae_v2 boot reference stayed in alert for all 12,739 windows. Independent reconstruction agreed with every score. There were 12,449 checkable state decisions and 290 with ambiguous initial streaks. This interrupted, mid-boot attachment cannot pass a complete boot audit.
+- After a USB loss the probe reported about 0.003 V and the operator reported LD7 off. Following a manual reconnection, three voltage samples were about 3.287 V. From 21:31:50, the new uptime, 115200 baud telemetry and calibration target of 468 matched the old Flash policy. No readback was performed. These 12 attachments contributed 103,745 windows including 325 calibrating and eight in alert. The last attachment from 22:09:38 through 23:24:24 ended cleanly.
+- Across the 13 separate captures, 116,484 received windows had zero clipped samples, internal sequence gaps or reported overruns. Twelve attachments ended with a disconnect. Time missing between attachments totaled about 280 seconds, separate from the initial gap. No missing section was inferred from the other microphone.
+- The independent DUYOU USB reference ran at 48 kHz with 4,096 samples per window from 21:29:53 to 23:24:25. It yielded 80,534 windows in one segment, one clipped sample and zero reported timing breaks. Use the different microphones for event timing only. The Mac features do not enter the C5 model.
+
+### Native replay and limits
+
+We used the [ae_v3 replay workflow](AE_V3.md) at `50c22ce`, paired accounting at `77bb209` and the regression runner at `99587ec` with Python 3.12.8. Each attachment started with empty references. A used eight profiles. B added three 468-window running examples ending at the layer 8, 10 and 12 observations. C was an offline experiment on the original profiles that allowed three of five learning votes and deferred rejection for consecutive unknown classes. The network and final check stayed fixed. B and C were frozen before the next attachment. All comparisons are development results on one job, including data used to choose profiles.
+
+| Comparison | A | B | C |
+| --- | ---: | ---: | ---: |
+| Running windows across all attachments / 116,484 | 80,568 | 80,568 | 98,877 |
+| Running windows in the later attachment / 69,916 | 69,379 | 69,379 | 69,379 |
+| Five-minute starts reaching running / 15 | 12 | 14 | 13 |
+| Running time across those starts | 45.98% | 63.45% | 51.66% |
+
+The separate restart experiment began at 22:00 on wall-clock five-minute boundaries, using 4,674 contiguous windows per case. The 22:05 case crossed a USB gap and was skipped. These overlapping analyses cannot be added to the parent exposure. Extra profiles helped some simulated starts. All three policies showed identical aggregate exposure on the later long attachment.
+
+| Local observation | Evidence |
+| --- | --- |
+| 22:28:24, source unknown | Flash and the fresh ae_v2 replay each reported eight alert windows. A, B and C stayed normal. |
+| 22:45–22:46, operator-reported app notification and spool refill | All 1,869 C5 windows in these two minutes were normal on the board and all replays. No exact pause or refill timestamp was confirmed. |
+| Around 23:09:43.9, operator-reported door closure | Both microphones showed a peak. All 93 windows of the six-second C5 interval were normal on the board and all replays. |
+| Finishing | At 23:23:43.909 all three ae_v3 variants entered alert for the last 638 windows (40.94 s observed). Flash stayed normal. The alert had not cleared at capture stop. Treat this as a possible nuisance alert at a phase change. |
+
+In a post hoc screen, 10-second RMS interquartile ranges had a median of 0.74 dB from 22:43:40 to 22:47:30, versus 3.17 dB and 3.16 dB in the adjacent two-minute spans. Four other intervals also showed low variability and a concentrated dominant frequency. This observation cannot establish filament state. Prioritize independent-job validation of cold starts, finishing and return to idle before relying on the LED policy.
+
+### Reproduction
+
+Private scripts in the local capture directory ran `snapshot.py final --final`, `delivery.py`, `score_check.py` and `verify_result.py final`. The [regression command](AE_V3.md#fast-regression-before-a-board-trial) with B reran 13 attachments and 15 restart probes in 5.66 seconds. Input hashes, B coverage floors and the active normal door interval passed. The other events are descriptive, including the unresolved finishing alert. Both native and ASan/UBSan builds passed 26/26 via `cmake --build` and `ctest --test-dir`. The tests include changed inputs, missing intervals, lost coverage and inactive or alert states on a known background event.
+
+Two [RAM builds](AE_V3.md#reproducible-local-build) using B, Arm GNU 14.3.Rel1 and HAL2 2.1.0 produced identical binaries (SHA-256 `49391dd7e782f51f2d183d90869c6a46d747d722845d5b1456e9dfd2b6e6f6ca`). The link used 31,408 bytes of text, 104 bytes of data and 62,952 bytes of BSS. Stack usage and C5 timing are unverified. No ae_v3 image was loaded.
+
+## ae_v3 development
+
+**December 30, 2026 · Host and build checks only for ae_v3.** The [phase candidate](AE_V3.md) uses the existing 12-band weights. The local export used two idle, four transition and two operating intervals, including the earlier print and the first layer of the current job. Its later observations are within-job development evidence. No independent detection accuracy or verified mechanical faults are available.
+
+The [build commands](AE_V3.md#reproducible-local-build) with Arm GNU 14.3.Rel1 and HAL2 2.1.0 produced two matching SRAM binaries (SHA-256 `862d4f26754ab8c2ea9cca4caa7af344e70a8ba68ed302935259642495292292`). The SRAM and Flash links each used 31,320 bytes of text, 104 bytes of initialized data and 62,952 bytes of BSS. These sizes exclude dynamic stack use. Existing nosys linker warnings remain. An explicit ae_v2 rebuild matched the prior image byte for byte. Neither new image was loaded. The board continued transmitting its previous ae_v2 results.
+
+Both local suites passed 26/26 with `cmake --build` and `ctest --test-dir` in the native and ASan/UBSan build directories. `node --check host/openfault/web/app.js` passed. Tests cover reference isolation, first fit and rejection, phase ambiguity, late activity, signal loss, short and long changes, frozen references on restart, schema mismatch, sequence gaps and the replay verifier. Native replay of the startup, warmup, cleaning, first layer, earlier print and earlier post-print portions used separate fresh starts. The short leveling segment had too few windows to calibrate.
+
+During a new mid-job attachment the first 9,456 contiguous features spanned 606.744 s of host time. Recorded ae_v2 output stayed in alert. Independent scoring with the saved original reference agreed on all scores. After the missing interval, 290 state decisions had ambiguous initial streaks. The remaining 9,166 were consistent. An ae_v3 fresh-start simulation spent 1,550 windows outside running and then produced 7,906 normal decisions. This timing characterizes the captured ae_v2 implementation. The ae_v3 latency and UART budget still need a physical test.
+
+In a private host check on the first 4,671 features, each perturbation used an unchanged prefix and an independent copy of a 144-window block. Twenty blocks had no prior alert and were in running state. Lowering band four by 20 dB for ten windows gave zero triggers. Forty windows at the same change gave 20 triggers. Lowering band eleven by 12 dB for 40 windows gave 15 triggers and raising all bands by 12 dB gave six. Retaining later unmodified inputs showed recovery up to 271 windows after a stimulus. These artificial band changes kept reported level fixed. They do not establish rejection of actual speech or fault recall.
+
+## Offline reference transfer before ae_v3
+
+December 30, 2026. At `b42769b` we ran `.venv/bin/python -B outputs/m5_phase_check_01/compare.py` and the adjacent `design.py` with Python 3.12.8, the saved ae_v2 native C harness and the Python reference. These local scripts and features are private. No device was accessed. For each pair, fit from the first 460 windows of the source and score the target after excluding its first 460 windows. Start each comparison in normal state. The five intervals were pre-job (1179–1894), late warmup (3969–4786), cleaning (5679–6284), first layer (9658–12565) and the earlier aligned print (136–5724 from a different boot). The pre-job fit differs from the live boot fit. All 25 C and Python counts of alert windows and entries agreed.
+
+The earlier print reference yielded one sustained alert covering 2,446 of 2,448 first-layer windows. The first-layer fit yielded zero alert windows on its own suffix, the earlier print, late warmup and cleaning. These outcomes cannot identify the printing phase. In a separate activity check, the median of 420 pre-job RMS values was −70.59 dBFS. Starting at 1639, three successive 78-window block medians above offsets of 6, 9 or 12 dB first signaled activity at 20:42:55, 20:43:00 or 20:43:05, respectively. All preceded the first observed layer at 20:48:55. The earlier job informed training, the periods differ and placement was unconfirmed. Treat the shared intervals as exploratory comparisons only.
+
+## ae_v2 board trial
+
+**December 30, 2026 · Automatic calibration passed on the first attempt. The idle reference stayed in alert during observed first-layer printing.** This [single-microphone build](C5_AUDIO_PLAN.md#ae_v2-calibration) uses the same frozen autoencoder and alert thresholds as ae_v1. It limits scale changes, corrects correlated movement in the highest bands under a scatter test and screens the reference before accepting it.
+
+### Build and startup
+
+We built firmware `57ebd39` with Arm GNU 14.3.Rel1 and HAL2 2.1.0 using the [ae_v2 build command](C5_AUDIO_PLAN.md#ae_v2-calibration). Two independent SRAM binaries matched. The SRAM image used 28,696 bytes of code, 104 bytes of initialized data and 45,784 bytes of BSS. The ELF SHA-256 was `23eb041a18b08ddbb00a49f9f6dd0e6f2d01eebf52d8c00f7c1d39aff1b80500`. The previous policy still built byte for byte without the new flag. The Flash-linked build was compiled only.
+
+The authorized SRAM trial used the original ST-LINK and one startup reset. We verified SRAM by readback. The full 1 MiB Flash backup matched the prior image and the second read before resume. There was no Flash write, option-byte or protection change. Power loss ends the trial. We collected derived features at 230400 baud without recording audio or controlling the printer.
+
+The boot event declared `ae_v2` at 15,957 Hz. At sequence 459, uptime was 30.027 s. The board accepted 429 of 436 level windows, excluded seven outliers and reported a mean of −72.91 dBFS with 3.09 dB scatter. This qualified under the low-level allowance and exceeded the separate 3 dB screen for labeled printer data. High-band compensation was active. None of the 420 fit vectors reached the alert threshold on self-check. The first decision at 460 arrived at 30.087 s, without a B1 event or retry.
+
+### Same-input replay
+
+Local native harnesses ran each saved feature stream separately from its first available window. The first 460 windows covered settling, fitting and guard time. Counts below measure windows spent in alert. One incident can span many windows. These are development checks on data used to choose the policy.
+
+| Input | ae_v1 alert windows / decisions | ae_v2 alert windows / decisions |
+| --- | ---: | ---: |
+| Earlier physical ae_v1 startup, including reported handling | 488 / 556 | 66 / 556 |
+| Pre-trial ambient recording | Fit rejected, zero decisions | 57 / 3,280 |
+| Earlier printing segment | 0 / 5,129 | 0 / 5,129 |
+| Earlier post-print segment | 0 / 9,201 | 0 / 9,201 |
+
+The first 402 decisions of the earlier startup changed from 334 alert windows to zero. In a separate synthetic sensitivity check, 24 matched groups of 96 windows each received a 32-window perturbation. Band four at −20 dB produced 24 alerts in 24 groups, band eleven at −12 dB produced 23, and all bands at +12 dB produced four. These are changes to saved band values. Sensitivity to real faults remains unknown.
+
+### Observed printer phases
+
+The operator reported moving the board behind the printer after the fit, a brief environmental sound and the machine starting. Exact movement and sound times are unknown. Three brief alerts around 20:41:07–11 local time cannot be assigned uniquely to a source. A pre-job interval after reconnection (1179–1894) had 716 consecutive green decisions. The board entered alert at 20:42:50.129 while the bed was heating. Bambu Studio still showed 50/55 °C at 20:42:53 and showed 55/55 °C at 20:43:29. The crossing time and sound source are unknown. Subsequent UI observations showed nozzle cleaning, bed leveling and layer one. Treat these as operating-phase observations. No mechanical fault was confirmed.
+
+The original session retained an inherited environment description suggesting a print was already in progress. The operator's notes, phase field and Studio observations place this trial before the new job. An annotation preserves the correction alongside the unchanged journal. The earlier microphone distance estimate was unconfirmed for this setup.
+
+For an exploratory comparison we restarted the same native C algorithm offline at the beginning of each interval. Each row below compares identical suffixes after excluding 460 windows used for that local fit. The physical board retained its original reference throughout. Intervals come from separate uninterrupted portions of one job. Studio observations are point samples and do not establish exact transition times.
+
+| Interval | Feature sequence including fit | Board alert windows / suffix | Replay with phase reference |
+| --- | ---: | ---: | ---: |
+| Late warmup | 3969–4786 | 358 / 358 | 0 / 358 |
+| Nozzle cleaning | 5679–6284 | 146 / 146 | 0 / 146 |
+| First layer, 20:48:55–20:50:30 | 9658–11137 | 1,020 / 1,020 | 0 / 1,020 |
+
+The first-layer interval contained 1,480 consecutive alert windows. Only 345 transmitted scores reached 3.0. The longest streak at or below 1.5 was at most two windows, short of the eight required to clear an existing alert. Median RMS was −57.75 dBFS. The local fit retained 418/436 windows at 1.13 dB scatter. This supports testing separate phase references on independent jobs with fixed placement. It does not validate autonomous phase detection or prove that a change is harmless. Keep environmental interruptions, transient startup sounds and sustained operating changes distinct.
+
+Keeping this offline fit frozen through the next first-layer observation at 20:52:01 added 1,428 decisions (11138–12565). All 1,428 remained in alert on the board and normal in the phase-specific replay. The **combined 2,448 decisions** span about 157 seconds after calibration, all within one continuous attachment. No printer status went into the model.
+
+### Capture integrity and reproducibility
+
+| Separate USB attachment | Sequence | Features | Host span | End |
+| --- | ---: | ---: | ---: | --- |
+| Startup | 0–1011 | 1,012 | 64.878 s | Device disappeared |
+| Pre-job and warmup | 1179–5219 | 4,041 | 259.249 s | Device disappeared |
+| Nozzle cleaning | 5604–6875 | 1,272 | 81.562 s | Device disappeared |
+| Bed leveling | 9145–9269 | 125 | 7.957 s | Device disappeared |
+| Into first layer | 9415–13154 | 3,740 | 239.937 s | Scheduled stop |
+
+Four USB read failures left 2,965 feature positions unobserved between journals. Voltage checks before read-only reattachments were 3.286–3.293 V. The readings do not describe the supply at the instant of each failure. Counters advanced across gaps. No reattachment reset or rewrote the board. The cause of USB loss remains open. **No individual attachment reached ten minutes.**
+
+The five journals preserved 10,190 features. Using the boot reference, host replay agreed with all 9,730 decision scores within 0.001 MSE and all 153 paired diagnostic reports within wire precision. For each new attachment we considered every possible initial alarm state and streak. Of 9,730 decisions, 9,716 had an unambiguous state and all agreed. The other 14 lacked enough history. Lamp colors reflect firmware commands. We saw no clipped samples or overruns. Sampled loop peaks reached 37.223 ms with zero reported late windows. All 18 Studio observations paired to a feature within 250 ms of host time. This trial stopped during the first layer.
+
+Both native and ASan/UBSan suites passed 24/24 using `cmake --build` and `ctest --test-dir` on their respective build directories. `node --check host/openfault/web/app.js` passed. A local mocked dashboard test verified ambient acceptance, rejection of a legacy unstable baseline and stale telemetry handling. The host audit checks automatic retry timing and limits, reference fields, compensation and decision agreement.
+
+Local development artifacts are private. From the trial directory, `python -B verify.py` compares the two native harnesses, `python -B assess.py` independently scores the journals using the original boot reference, and `python -B validate_segments.py` checks each reattachment without supplying the missing calibration prefix. Reattachments alone cannot establish the adjusted model. No missing feature was synthesized. The detailed journals, model export, Flash backup and timeline remain outside version control.
+
+## Automatic startup on the physical C5
+
+**December 30, 2026 · Startup confirmed. Idle alert behavior and ten-minute delivery need work.** We ran the [ae_v1 SRAM candidate](#automatic-startup-candidate) from `53d36c5` once with the original C5A3ZG and ICS-43434 on the existing hub. The exact authorized ELF hash matched. ST-LINK reported 3.288–3.289 V before the run. After one startup reset we saved all 1,048,576 Flash bytes and matched the prior image byte for byte. The two SRAM segments passed readback. A second Flash read still matched before resume. No Flash programming, option-byte change, protection change or raw recording occurred. A power cycle ends this deployment.
+
+The feature-only boot record at 230400 baud declared `ae_v1` and 15,957 Hz. Sequence 0 arrived. Device uptime was 30.025 s at the last calibration window and 30.087 s at the first decision. The MCU accepted 427/436 level windows, excluded nine outliers and reported −74.25 dBFS mean with 2.91 dB standard deviation. There was no B1 event. The first alert arrived at 20:24:47.671 local time (sequence 490, −75.31 dBFS, score 10.176). The operator reported a quiet room, idle P1S and red LD2 during this run. The operator later reported handling the board, microphone or cable near the first disconnection. Exact movement and position after that point are unknown.
+
+| Separate section | Sequence | Host span | Features | Alert windows / decisions | Observed entries / recoveries |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Boot and first fit | 0–1015 | 65.134 s | 1,016 | 488 / 556 (87.77%) | 5 / 4 |
+| Read-only reattachment | 1339–4180 | 182.310 s | 2,842 | 2,204 / 2,842 (77.55%) | 17 / 18 |
+
+Both captures ended with a USB read error. The first 460 windows are calibration. Between sections, 323 windows are missing. The host time advanced 20.792 s and the target counter advanced 20.791 s, consistent with continuous target execution during that gap. No interpolation, state carryover or uninterrupted duration claim was made. The second section began in alert. These fractions are firmware state occupancy, with neither continuous ground truth nor a known false-positive rate.
+
+All 3,398 recorded decision scores matched independent host computation within truncation and rounding tolerance. The second check reused the first section's frozen reference as a hypothesis, verified unchanged calibration counters and propagated all possible initial hysteresis states. All 3,375 uniquely predictable states matched. The first 23 after the break remained ambiguous. All 60 unadjusted and 53 available adjusted sampled scores agreed. The last timing report covers sequence 4127. Its cumulative peak was 33,369 µs against 64,172 µs per window, with zero reported late windows. Neither segment reported clipping or overruns. This does not cover unseen or unreported windows.
+
+The host now reports [reference checks](C5_AUDIO_PLAN.md#automatic-startup-and-model-leds) separately from transport and numerical consistency. In this trial 160/420 centering vectors reached the entry threshold in offline self-replay, producing three simulated entries. Bands 9–12 varied by 5.77–6.39 dB during centering versus 1.06–1.28 dB training scales. The level check alone accepted a reference on which the adjusted model frequently alerted. An exploratory host-only scale floor based on the local interquartile range reduced alert occupancy, but also missed 26/26 synthetic 12 dB drops in band 11 on eligible second-section intervals. No candidate threshold or scaling change was installed.
+
+At 20:25:21 and again starting at 20:28:44 the macOS kernel reported ST-LINK hardware connection loss and re-enumeration. During the latter event the observed hub and second USB device remained present. A third read-only attachment received zero valid rows in 12 seconds. Two later probe checks reported about 0.003–0.006 V. The reason for the losses and subsequent target power state remain unresolved. The run stopped without a second reset or SRAM load. Confirm stable target power and connection before repeating. Compare idle and a separately labeled, steady print under fixed placement.
+
+Reproduction uses the [journal audit command](C5_AUDIO_PLAN.md#automatic-startup-and-model-leds) on the boot capture. Its exit status is 1 due to the incomplete and short capture. The read-only second section lacks boot and calibration, so the standalone audit cannot reconstruct the adjusted model. Local-only artifacts in `outputs/m3_ram_01/` include the original journals, the physical trial receipt, power checks and the independent `review.py` and `scale_study.py` analyses. After adding the host diagnostic, both native and ASan/UBSan suites passed 23/23 with `cmake --build` and `ctest --test-dir` in their existing build directories. The new check reproduces the first audit exactly except for the additional reference diagnostics.
+
+## Automatic startup candidate
+
+On December 30, 2026 the [ae_v1 build](C5_AUDIO_PLAN.md#automatic-startup-and-model-leds) cross-compiled with Arm GNU 14.3.Rel1 and the pinned STM32CubeC5 HAL2 2.1.0. Two independent SRAM builds produced identical binary bytes. The Flash-linked and SRAM-linked versions each used 27,816 bytes of linked code and 45,864 bytes of linked RAM. The previous B1-only candidate rebuilt byte for byte when the new option was omitted. Both the Python helper and direct CMake configuration rejected model decisions without band fitting. The linker emitted the existing nosys warnings. These are build results only.
+
+The SRAM ELF SHA-256 is `e12e6a6738f35c6f72ca815a1937e2a86e115ab042f59497a0ba5aecb7be97e6`. The Flash-linked binary SHA-256 is `917b2502c47d781bd4f1ff965a6b3fb29800e0a03ad3fd81c3a8c8b5e9c518de`. No firmware deployment is implied by these identifiers.
+
+The native and AddressSanitizer/UndefinedBehaviorSanitizer suites each passed 23/23 after rebuilding with `cmake --build` and running `ctest --test-dir` in the respective build directories. The model test covers startup without a button, delayed recovery, rejection of an unstable baseline or missing input, clipping, frozen means and retries. A test initially assumed exact floating-point zero. The observed residual was 1.8e−12, so the test now checks a tight tolerance and a stimulus clearly above the entry threshold. `node --check host/openfault/web/app.js` passed.
+
+Local command `.venv/bin/python -B outputs/m3_ram_01/replay.py` used a native C harness compiled from the same model, band fit, quality filter, decision and feature formatter. Each separate capture supplied 24 settling, 420 fit and 16 guard vectors starting at the first available feature. These are simulated startups using historical measurements. The earlier print recording starts at sequence 136. The post-print recording begins mid-session.
+
+| Input | Accepted level windows | Retained scatter | Decisions | Alert onsets |
+| --- | ---: | ---: | ---: | ---: |
+| Printing | 435/436 | 2.02 dB | 5,129 | 0 |
+| After print completion | 421/436 | 1.70 dB | 9,201 | 0 |
+
+Python replay agreed with all 14,330 C decisions and their scores within wire truncation and floating-point tolerance. In a separate synthetic check on copies of each stream, band four was attenuated by 20 dB for indices 520–551 with reported RMS held fixed. Both produced an alert at index 522 and recovered at 559. The input was deliberately modified in feature space. These data informed the thresholds. They provide no independent accuracy estimate, physical LED observation or diagnosed fault examples.
+
+## Shared-hub delivery after print completion
+
+On December 30, 2026 the owner confirmed the print had ended and selected the existing USB hub. We matched the original ST-LINK identity, checked that the VCP was free and made one read-only 115200-baud attachment for 620 seconds. The DUYOU microphone remained on the same hub without reference capture. There was no debug attachment, target write, reset, B1 request, printer control or raw recording. The diagnostic counters, elapsed time and sampled model outputs are consistent with the earlier `bb50453` SRAM trial. The running image was not read back during this test.
+
+**Serial delivery passed for this interval. The full timing verdict remains review.** The first partially received line was excluded (231 bytes). The 9,661 consecutive feature records covered sequences 132801–142461 with 619.889 s of device time and 619.893497 s between host arrivals. The largest host gap was 79.027 ms. There were 150 health reports, zero missing features, zero observed boots, zero overruns and zero clipped samples. Polling roughly once a second showed no changes to the hub or the two device identities. This single post-print run does not resolve the previous disconnects under other conditions.
+
+All 151 sampled scores matched host calculations within the diagnostic tolerance, with maximum absolute difference 0.000506. The first report already showed one cumulative late window and a 66,055 µs peak. No additional late or skipped windows appeared between reports. The final report covered sequence 142431. The last 30 features lack a subsequent cumulative report. Separate host C and Python replay covered all 9,661 vectors within the existing tolerance.
+
+Median RMS fell from −51.13 dBFS during the first trial's post-calibration print interval to −66.83 dBFS after completion. The existing two-sided level rule returned `anomaly` on 9,644 windows and `normal` on 17. A large decrease in sound can trigger the rule. These windows carry no confirmed fault labels. Separate operating phases before counting alarms during print jobs. No new calibration summary was observed in this attachment.
+
+The private receiver used `record_events.serial_lines` with boundary alignment and `LiveSession`. To reproduce the offline checks with the original journal and model, set `SESSION` to its capture directory and `MODEL` to the original export directory. The first command exits 1 because of the historical timing peak. Both earlier interrupted journals still returned review for delivery.
+
+```sh
+.venv/bin/python tools/audit_shadow.py --input "$SESSION/events.jsonl" \
+  --session "$SESSION/session.json" --model "$MODEL/model.json" --check-link --min-seconds 600
+.venv/bin/python tools/check_tiny_audio.py --input "$SESSION/events.jsonl" --model-dir "$MODEL"
+```
+
+## Operator-armed band-fit candidate
+
+On December 30, 2026 the optional [band-fit image](C5_AUDIO_PLAN.md#optional-b1-band-calibration) cross-compiled for SRAM with the same Arm GNU and pinned STM32CubeC5 versions as the initial trial. It uses 27,496 bytes of linked code and 47,016 bytes of linked RAM. Compared with fast diagnostics this adds 1,136 bytes of code and 12,000 bytes of RAM. The per-band data buffer contains only derived centi-dB values. Stack usage reported for `of_fit_step` is 56 bytes in isolation. Live stack margin and processing times are unknown. No candidate image was loaded.
+
+The training command in the linked procedure reproduced the original model JSON byte for byte. The extra reference uses only the same first 500 training vectors. After building with `--band-fit`, reconfiguring without that flag reproduced the earlier fast diagnostic binary byte for byte. The 115200 bounded-sort diagnostic binary also matched its previous build. The build helper rejected a legacy header without training medians and a request for band calibration without fast mode. Direct CMake configuration also rejected band fitting with fast mode off. Repeated candidate binaries matched.
+
+The native and ASan/UBSan commands under [optional C5 diagnostic report](#optional-c5-diagnostic-report) passed 22/22 each. The C test covers even-length medians, outliers, guard boundaries, invalid samples, retries, frozen parameters and wire formatting. Python tests cover replay, missing or corrupt fit evidence, inherited peaks, interrupted sessions and synthetic host-clock failures. A Node smoke check displayed a C-generated adjusted score and cleared the panel on reset, including a simulated delayed report. The compiler emitted the expected nosys warnings.
+
+The local command `.venv/bin/python -B outputs/m1_hub_01/replay_fit.py` replayed the first journal's 5,225 post-calibration windows in host C with a simulated accepted operator request. It reserved 468 windows for the prefix and 16 for the guard. The remaining 4,741 adjusted scores matched the independent Python calculation with maximum absolute difference below 0.0000043. The reference exceedance counts below were reproduced exactly. The C encoder generated 81 simulated diagnostic records, of which 74 had adjusted scores. These results do not test a physical B1 release, fault accuracy or the high-speed USB path.
+
+## Same-job score drift after the RAM trial
+
+On December 30, 2026, a private offline replay at `586a765` compared three normalization choices. The existing trainer reproduced the model from the first 500 early ICS windows. Its training 95th percentile of reconstruction error (0.632163) is a descriptive reference only. After a 16-window guard, 44/944 early windows exceeded this value. In the first later diagnostic journal, 4,284/5,225 post-calibration windows exceeded it. Both recordings came from one print, with different firmware contexts and no verified fault labels.
+
+For an exploratory comparison, use the first 468 windows after the calibration summary (sequences 500–967) to estimate the change in each band median relative to the training prefix. Skip 16 windows. Evaluate sequences 984–5724 using either unchanged normalization, one median shift shared across all bands, or a fixed per-band shift added to the model means. Keep weights, scales and reference fixed. Respect the USB break and apply those same offsets separately to the second journal without refitting.
+
+| Journal | Windows | Unchanged | Shared shift | Per-band shift |
+| --- | ---: | ---: | ---: | ---: |
+| First, evaluation suffix | 4,741 | 3,858 (81.38%) | 4,062 (85.68%) | 1,170 (24.68%) |
+| Second, separate | 384 | 319 (83.07%) | 329 (85.68%) | 110 (28.65%) |
+
+The local command `.venv/bin/python -B outputs/p1s_drift_01/check.py` used `train_tiny_audio.frames`, `fit`, `stats` and `score`, then `check_tiny_audio.check` with host `cc`. All six host C/Python comparisons agreed within the normal replay tolerance (maximum absolute difference below 0.000004). The private journals, runner and derived outputs remain local. No device was opened and no model was deployed. The table counts individual windows, not alerts or false positives. Calibrating on an existing anomaly could suppress it. Evaluate offsets only on confirmed reference periods and test on separate jobs before changing the LED policy.
+
+## First on-board model trial
+
+On December 30, 2026 the microphone diagnostic image at `bb50453` ran once from SRAM on the NUCLEO-C5A3ZG with an ICS-43434. The initial near-zero voltage check stopped before a reset. After the owner restored power the device identity and 1 MiB Flash backup matched the earlier board record. One reset and SRAM load were verified. Flash readback matched the backup before resume. There were no Flash or option-byte writes. The first receiver stopped on a JSON parse error after resume. Subsequent observations read the running stream. The startup packets and the earliest calibration features were unavailable.
+
+Both feature journals ended early with host error 6 (device not configured). They remain separate. The first interruption coincided with loss of the USB reference microphone. The available evidence does not identify the cause. The diagnostic image ran at 115200 baud. The build used the toolchain and SDK described under [optional C5 diagnostic report](#optional-c5-diagnostic-report), with `--ram --microphone --audio-model "$NEW_MODEL_DIR/weights.h" --shadow-report`. The ELF SHA-256 was `efa4c7dca85e7f90f8521919e2b21379d52da9876782e28c092f2bd54fd24838`.
+
+| Separate journal | Device sequence | Windows | Uptime span | Matched scores | Largest absolute MSE difference | New late counts between reports |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Initial aligned stream | 136–5724 | 5,589 | 358.585 s | 87/87 | 0.0004832 | 1 |
+| Later attachment | 6149–6532 | 384 | 24.577 s | 6/6 | 0.0004478 | 0 |
+
+The boot calibration summary after window 499 reported 466 of 468 accepted, two outliers, mean −51.21 dBFS and standard deviation 1.92 dB. The regular rule reported 364 calibrating and 5,225 normal windows in the first journal, then 384 normal in the second. No physical LED observation was required to compute these counts. Neither journal contained a sequence gap, boot, clipping or reported overrun. There is no coverage claim across the break.
+
+Reported lifetime maxima were 12,848 µs for analysis, 19 µs for inference, 226 µs for feature formatting, 33,179 µs for feature transmission and 66,055 µs for the full loop against a 64,172.46 µs period. These maxima need not coincide. The new late count spans sequences 480–543, which include the calibration summary. The later attachment already reported that count at its first sample. Timing attribution remains unresolved.
+
+The [offline checks](C5_AUDIO_PLAN.md#proposed-ten-minute-bench-check) returned review for both journals. The updated CLI flags incomplete capture, short duration and timing. Host C/Python replay agreed on all 5,589 and 384 vectors with maximum absolute differences below 0.000002. Only the 93 sampled scores above were directly compared to STM32 output. The model was trained earlier in the same print. The result supports implementation feasibility only. No detection threshold, fault accuracy or ten-minute reliability claim follows. No raw audio was saved.
+
+## Diagnostic transport candidate
+
+The build above with the bounded sort from `eab6603` and the new `--shadow-fast` switch linked at 26,360 bytes of code and 35,016 bytes of RAM. It has **not** been loaded. The observed calibration feature and summary re-encode to 381 and 228 compact bytes including newlines. Their estimated combined 8N1 wire time is 52.86 ms at 115200 and 26.43 ms at 230400. Those estimates exclude all other work. The driver and physical link still need measurement.
+
+Two fresh fast builds produced identical binary images. Reconfiguring one directory without the switch reproduced the previous 115200 bounded-sort SRAM binary byte for byte. The Python helper and direct CMake validation both rejected fast mode without diagnostic reports. The native and ASan/UBSan commands below passed 21/21 each. A virtual-terminal regression checks rate restoration and simultaneous read and cleanup failure. The first test compared all terminal flags and encountered a macOS PTY flag change. The test now checks both speeds and canonical and echo modes. A separate accelerated PTY replay using the C report fixture and 9,600 synthetic windows yielded 150 matches. Altering the summary to indicate a disconnect or a different count produced review in each case. This checks host logic only.
+
+## Candidate for reducing the calibration peak
+
+The final calibration window computes the median and median absolute deviation using two sorts. The new candidate changes both scratch-array passes from insertion sort to in-place heapsort. It keeps accepted values in acquisition order for the statistical fit. The linked diagnostic SRAM image built with `--ram --microphone --audio-model "$NEW_MODEL_DIR/weights.h" --shadow-report` in a fresh directory used 26,208 bytes of code and 35,016 bytes of linked RAM, an increase of 96 bytes of code over the preceding diagnostic build. This candidate was cross-compiled only.
+
+With the tool versions and host build commands below, the native and ASan/UBSan suites each passed 21/21. The additional test compares the full detector against an independent qsort reference for all 512 positive candidate counts and six value patterns, including repeated, ordered, noisy and outlier inputs. A private host-only cross-check also matched the previous result on seven disjoint 468-window feature excerpts. Those excerpts came from one job and include complete portions of interrupted journals. This is a numerical regression check only. Actual timing on the MCU and coincidences between calibration and control transmissions still need a separate trial.
+
+## Optional C5 diagnostic report
+
+With Arm GNU 14.3.Rel1, GCC 14.3.1, and STM32CubeC5 2.1.0 at `abeee83eb7181ce278c65681196ede45c930a7ec`, the [bench build](C5_AUDIO_PLAN.md#proposed-ten-minute-bench-check) linked at 26,112 bytes of ROM and 35,016 bytes of RAM with a local 12 → 6 → 12 model. Repeating that build with `--ram` in a separate directory linked within its 64 KiB code region and 192 KiB data region. These are linker sizes. The ordinary microphone and model-only binaries matched their previous builds byte for byte. The helper rejected reports without a model and model use with raw mode. The linker emitted the usual nosys warnings.
+
+With Python 3.12.8 and CTest 4.1.2, both host builds passed 20/20. The sanitizer build instruments the native C targets.
+
+```sh
+for d in build/github-check-native build/github-check-san
+do
+    .venv/bin/cmake --build "$d"
+    .venv/bin/ctest --test-dir "$d" --output-on-failure
+done
+node --check host/openfault/web/app.js
+```
+
+The C fixture covers counter wrap in interval subtraction, peak accumulation, score quantization, skipped scores, invalid scores and short buffers. The Python integration test reads the C wire output, checks matching features, injects missing and corrupt records, and checks reboot and timing review paths. An additional synthetic 9,600-window run compared 150 sampled scores. A 161-window synthetic replay displayed the sampled window separately from the LED state in the local dashboard. The audit returned review for an older short private journal without diagnostic reports. Neither the fixture timings nor the synthetic scores represent hardware measurements. No firmware load, device reset or model-based detection trial was performed.
+
+## C5 feature reconstruction feasibility
+
+Following the [single-microphone build and replay procedure](C5_AUDIO_PLAN.md), Arm GNU 14.3.Rel1 and the pinned STM32CubeC5 2.1.0 sources produced the following normal-mode images. Linker usage is for this build, including reserved sections. It is not a runtime stack high-water measurement.
+
+| Image | Flash bytes | Linked RAM bytes |
+| --- | ---: | ---: |
+| Regular microphone | 24,152 | 34,984 |
+| Optional local shadow model | 25,368 | 34,992 |
+| Difference | +1,216 | +8 |
+
+The default binary still matched the pre-pilot SHA-256. The shadow ELF retained the scoring function and 744-byte coefficient table. Compiler stack usage for the scoring function was 136 bytes, separate from static storage. Both links emitted the expected nosys warnings for missing system calls. The build helper rejected raw mode combined with the model. Native and ASan/UBSan CTest runs passed 18/18 with the commands below. The standalone host C/Python replay passed with 1e-5 absolute and relative tolerance on a single private feature journal. An initial exact-equality unit assertion differed by about 1.2e-6 on the host. The revised test allows normal float rounding. No target writes, device timing or model-based alarm behavior were tested.
+
+## Offline printer and segment tools
+
+After adding the offline printer snapshot and ten-second segment tools, rebuilt both host directories and ran the same CTest commands below. Native and sanitizer suites each passed 16/16. The new Python test exercises synthetic full snapshots, range checks, partial time coverage, separated printing anchors, uniform and narrow-band level shifts and transient isolation. Real microphone features with sparse UI points also produced a local manifest via the command in [Print context](PRINT_CONTEXT.md). No network transport, independent condition labels or board deployment were tested here.
+
+## Host acoustic context comparison
+
+With Python 3.12.8 and CTest 4.1.2, rebuilt both host directories using `.venv/bin/cmake --build build/github-check-native` and the corresponding `build/github-check-san` directory, then reran the CTest commands below. Both passed 15/15. The Python phase test contains seven cases for past-only timing, gaps, invalid levels, sparse calibration, abstention, a shared-scale alternative and end-to-end CSV replay. The sanitizer build instruments the native C code. The Python tests run with the host interpreter. A private same-session smoke test generated profiles and comparisons from recorded feature summaries. These checks establish behavior of the host tools only. There is no measured fault-detection rate or deployment of this change.
+
 ## Expected LED display for normal v2 microphone telemetry
 
 Offline host checks ran with Python 3.12.8, CTest 4.1.2 and Node.js 24.24.0. Both suites passed 14/14, including 30 cases in the host v2 test. The new tests cover freshness, discontinuation, calibration reset and rejection, source restrictions and replay. A JavaScript smoke test with simulated server responses checked that a dropped connection clears the lamps and current metrics. A loopback browser replay of a local microphone journal showed the red replay indication alongside the missing-baseline warning. After the server stopped, the browser cleared the estimate. A late dashboard poll initially rewrote a completed summary during temporary directory removal. After the fix, eight HTTP reads left the finalized file timestamp unchanged and the temporary session closed cleanly. These checks cover the host display and file handling. Physical LED readback and a fresh connected-board trial remain unverified.

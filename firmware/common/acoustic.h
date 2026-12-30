@@ -8,7 +8,8 @@ typedef struct {
     float std_floor_db, enter_score, exit_score, mad_multiplier, outlier_floor_db, min_signal_dbfs;
     float max_baseline_std_db;
 } of_acoustic_config;
-typedef enum { OF_CAL_OK, OF_CAL_EXCESS_REJECTION, OF_CAL_NO_SIGNAL, OF_CAL_UNSTABLE } of_cal_failure;
+typedef enum { OF_CAL_OK, OF_CAL_EXCESS_REJECTION, OF_CAL_NO_SIGNAL, OF_CAL_UNSTABLE,
+               OF_CAL_INVALID_BANDS, OF_CAL_MODEL_MISMATCH } of_cal_failure;
 typedef struct {
     of_acoustic_config config;
     float values[OF_CAL_MAX], scratch[OF_CAL_MAX];

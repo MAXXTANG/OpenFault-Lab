@@ -31,12 +31,30 @@ int of_acoustic_reset(of_acoustic_detector *d, const of_acoustic_config *c)
     d->state = OF_CALIBRATING;
     return 1;
 }
+/* Bound the work on the final calibration window. Only scratch is reordered.
+   The retained-sample mean and variance still traverse acquisition order. */
+static void sift_down(float *v, uint32_t root, uint32_t n)
+{
+    float value = v[root];
+    while (root < n / 2U) {
+        uint32_t child = 2U * root + 1U;
+        if (child + 1U < n && v[child] < v[child + 1U]) ++child;
+        if (value >= v[child]) break;
+        v[root] = v[child];
+        root = child;
+    }
+    v[root] = value;
+}
+
 static float median(float *v, uint32_t n)
 {
-    for (uint32_t i = 1; i < n; ++i) {
-        float value = v[i]; uint32_t j = i;
-        while (j && v[j-1U] > value) { v[j] = v[j-1U]; --j; }
-        v[j] = value;
+    /* In-place heapsort, no recursion or heap allocation. n is positive. */
+    for (uint32_t i = n / 2U; i > 0U; --i) sift_down(v, i - 1U, n);
+    for (uint32_t i = n - 1U; i > 0U; --i) {
+        float top = v[0];
+        v[0] = v[i];
+        v[i] = top;
+        sift_down(v, 0U, i);
     }
     return n % 2U ? v[n/2U] : (v[n/2U-1U]+v[n/2U])*0.5f;
 }
@@ -46,6 +64,12 @@ const char *of_cal_failure_name(of_cal_failure reason)
         case OF_CAL_OK: return "none";
         case OF_CAL_NO_SIGNAL: return "no_signal";
         case OF_CAL_UNSTABLE: return "unstable_baseline";
+#ifdef OF_MODEL_LED
+        case OF_CAL_INVALID_BANDS: return "invalid_band_reference";
+#ifdef OF_AE_V2
+        case OF_CAL_MODEL_MISMATCH: return "model_reference_mismatch";
+#endif
+#endif
         default: return "excess_rejection";
     }
 }

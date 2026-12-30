@@ -22,7 +22,23 @@ Top view, outside the enclosure                     fixed, independent support
 
 The [P1S Quick Start Guide, specifications](https://cdn1.bambulab.com/documentation/quick-start-59b0cefdc0fc4/P1S/English%20version-Quick%20Start%20Guide%20for%20P1S.pdf#page=13) lists several controlled fans. Sound can change with cooling and toolpath during a healthy print. No printer state is inferred automatically.
 
-## First run
+For optional Mac-only analysis of acoustic patterns against observed printer status, see [Print context and reference projects](PRINT_CONTEXT.md). Keep the Mac and board baselines separate.
+
+## Acoustic phases with ae_v3
+
+Only use this interpretation when the boot record reports `ae_v3`. Follow the [phase guide](AE_V3.md). Keep the fixture fixed. After startup, LD3 can stay blue during preparation, uncertain sound, learning and verification. Look for `phase=running` before measuring operating alerts. Green while idle has a different meaning. Red with `phase=signal_loss` calls for an input check. No B1 press is required for normal operation.
+
+## Automatic startup with ae_v1 or ae_v2
+
+Use this path only for a verified [model LED build](C5_AUDIO_PLAN.md#automatic-startup-and-model-leds). The indicator works locally. A complete host audit needs the boot record and all feature windows at 230400 baud.
+
+1. Start monitoring during a stable, representative sound. A quiet room produces a quiet-room baseline. The microphone cannot tell when printing begins.
+2. Leave the position fixed and let blue LD3 finish in about 30 seconds. No button press is needed. Green LD1 means a match. Red LD2 signals a sustained change or unusable input. Alternating red and blue means calibration failed.
+3. Leave the reference frozen during observation. Use B1 only to deliberately replace it after moving the microphone, changing phase or correcting a rejected calibration. An SRAM trial ends on power loss. Reconnecting USB can start the older Flash firmware.
+
+The [ae_v2 build](C5_AUDIO_PLAN.md#ae_v2-calibration) retries up to twice after a rejected fit. A low-level baseline can be accepted by the board while remaining unsuitable for labeled printer evaluation. An idle-to-print transition can produce a red alert. Keep the time of printer startup, movement of the microphone and any environmental interruptions separate from confirmed fault labels.
+
+## First run with the earlier level detector
 
 **Joining a print in progress** — Keep the job running. Mark the idle interval as unavailable. Wait for a steady middle section and start with step 2. Record only the phase the operator can confirm. A second interval within the same print is still part of the same session. No printer network access is needed.
 

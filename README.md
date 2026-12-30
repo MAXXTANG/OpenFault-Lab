@@ -4,17 +4,27 @@ OpenFault Lab learns the sound of one repeatable operating phase and flags chang
 
 **[Start with the P1S placement and calibration guide](docs/P1S_QUICKSTART.md)** · [Six-wire pinout](docs/ACOUSTIC_MVP.md#wiring) · [Validation evidence](docs/VALIDATION.md)
 
-## Development checkpoint before printer trials
+## Single-microphone target
+
+The [ae_v3 acoustic phase pilot](docs/AE_V3.md) uses five-second sound profiles to separate idle, preparation and operation. It checks an operating reference before arming the LEDs and freezes the fit during monitoring. [Validation](docs/VALIDATION.md#ae_v3-development) covers native replay and cross-compilation. The physical print capture used ae_v2.
+
+[Hardware and optional C5 model](docs/C5_AUDIO_PLAN.md) · [Printer observations and reference repositories](docs/PRINT_CONTEXT.md)
+
+**[Automatic startup candidate](docs/C5_AUDIO_PLAN.md#automatic-startup-and-model-leds)** — Start during the phase you want to monitor. Leave the microphone still for about 30 seconds while LD3 is blue. The STM32 compares 12 frequency bands with a local model and drives LD1 green for a match or LD2 red for a sustained deviation. B1 is optional for a fresh baseline. Alternating red and blue means calibration failed. This build uses 230400 baud. The earlier Flash build uses a different decision rule.
+
+The optional 12 → 6 → 12 autoencoder ran on the STM32 in SRAM during one print. All 93 sampled reconstruction scores agreed with host replay within the transport tolerance. [Both serial traces ended early](docs/VALIDATION.md#first-on-board-model-trial), and one full processing loop exceeded its budget. The [diagnostic build](docs/C5_AUDIO_PLAN.md#proposed-ten-minute-bench-check) leaves the existing detector in charge of the LEDs. Persistent model deployment and detection performance remain unverified.
+
+## Development checkpoint
 
 | Area | Evidence | Next check |
 | --- | --- | --- |
 | Board and microphone | Normal v2 was programmed and verified on December 2. It sends derived features over ST-LINK USB. | Confirm microphone-v2 telemetry before each trial. |
-| Continuous capture | 28,052 windows in 30 minutes without a sequence gap, overrun or reboot. Two alerts had no confirmed cause. | Count alerts during independently marked normal operation. |
-| Calibration | The Mac can screen the existing firmware. The unflashed candidate rejects retained scatter above 3.00 dB. Seven of ten historical fits passed, including brief tapping. | Measure first-attempt acceptance and compare baseline means across independent jobs. |
-| Software | Native and sanitizer suites each passed 14/14. The rebuilt normal microphone binary matched the candidate byte for byte. | Verify the candidate on hardware only after a separate deployment decision. |
-| P1S | The placement guide, printer metadata template, live view and calibration replay tool are ready. | Collect a stable print interval, then repeat on separate jobs. Mechanical diagnosis remains unvalidated. |
+| Continuous capture | [After print completion](docs/VALIDATION.md#shared-hub-delivery-after-print-completion), one hub attachment delivered 9,661 consecutive windows in 619.889 s. All 151 sampled model scores matched. | Test through calibration and printing. The earlier timing peak and interrupted sessions still need investigation. |
+| Calibration | The [ae_v2 SRAM trial](docs/VALIDATION.md#ae_v2-board-trial) completed its first automatic fit in 30.027 s. The board accepted 429/436 windows at 3.09 dB scatter as an ambient reference. | Keep the stricter printer-data screen. Test separate references for idle and sustained printing. |
+| Software | Both suites passed 24/24. In replay of the [ae_v1 startup](docs/VALIDATION.md#automatic-startup-on-the-physical-c5), ae_v2 reduced alert windows from 488 to 66 out of 556. The live idle reference still triggered during machine startup. | Test independent jobs, environmental interruptions and uninterrupted USB delivery. |
+| P1S | One job supplies early training and later replay data. | Use independent jobs for threshold selection and evaluation. Mechanical diagnosis remains unvalidated. |
 
-For a job already printing, skip the idle comparison and record it as missing. Keep the printer running normally. Start feature logging before pressing B1. After a usable calibration, mark a fresh minute of comparable operation. See the [pilot procedure](docs/P1S_QUICKSTART.md) and [evidence log](docs/VALIDATION.md).
+For a job already printing, skip the idle comparison and record it as missing. Keep the printer running normally. Start feature logging before calibration. After a usable calibration, mark a fresh minute of comparable operation. See the [pilot procedure](docs/P1S_QUICKSTART.md) and [evidence log](docs/VALIDATION.md).
 
 ## Earlier bench evidence
 
@@ -39,7 +49,7 @@ Build the native targets first using the commands below. Open `outputs/demo_01/e
 
 ## Scope change — December 1, 2026
 
-The original proposal included synchronized acoustic and vibration sensing. The current scope is acoustic only. Vibration is documented future work. The December 2–15 increment covers measurement validity, a USB laptop live view, and a controlled experiment protocol with operator labels. TinyML, DMA and Ethernet are deferred; Ethernet has a week 3–4 feasibility spike. STM32CubeMX2 regeneration remains a submission commitment for early January. The [official challenge rules](https://www.elektormagazine.com/stm32cube-terms-conditions) list February 14, 2027 at 24:00 CET for final submissions.
+The original proposal included synchronized acoustic and vibration sensing. The current scope is acoustic only. Vibration is documented future work. The December 2–15 increment covered measurement validity, a USB laptop live view, and a controlled experiment protocol with operator labels. Embedded inference is now experimental. DMA and Ethernet remain deferred. STM32CubeMX2 regeneration remains a submission commitment for early January. The [official challenge rules](https://www.elektormagazine.com/stm32cube-terms-conditions) list February 14, 2027 at 24:00 CET for final submissions.
 
 The historical linear RMS detector tolerated an approximate +23.35 dB increase before its energy threshold was reached. LD1 recovery meant the score fell below that rule, not a return to the calibrated acoustic state. The final 160 recorded windows had a median about +16.12 dB above the truncated baseline. See the reproducible [offline audit](docs/VALIDATION.md).
 

@@ -12,17 +12,21 @@ from openfault.events import record
 
 
 @contextmanager
-def serial_lines(port, seconds, align=False, boundary_stats=None):
+def serial_lines(port, seconds, align=False, boundary_stats=None, *, baud=115200):
     # macOS/Linux only. No upload command, serial writes, explicit DTR manipulation, or discovery.
     import select
     import termios
+    if baud not in (115200, 230400) or not hasattr(termios, f"B{baud}"):
+        raise ValueError("Unsupported feature baud rate")
+    speed = getattr(termios, f"B{baud}")
     fd = os.open(port, os.O_RDONLY | os.O_NOCTTY | os.O_NONBLOCK)
     original = None
+    failed = False
     try:
         original = termios.tcgetattr(fd)
         config = termios.tcgetattr(fd)
         config[:4] = [0, 0, termios.CS8 | termios.CREAD | termios.CLOCAL, 0]
-        config[4:6] = [termios.B115200, termios.B115200]
+        config[4:6] = [speed, speed]
         config[6][termios.VMIN] = 0
         config[6][termios.VTIME] = 0
         termios.tcsetattr(fd, termios.TCSANOW, config)
@@ -60,12 +64,21 @@ def serial_lines(port, seconds, align=False, boundary_stats=None):
                 if boundary_stats is not None:
                     boundary_stats["trailing_bytes"] = len(pending)
         yield generate()
+    except BaseException:
+        failed = True
+        raise
     finally:
         try:
-            if original is not None:
-                termios.tcsetattr(fd, termios.TCSANOW, original)
-        finally:
-            os.close(fd)
+            try:
+                if original is not None:
+                    termios.tcsetattr(fd, termios.TCSANOW, original)
+            finally:
+                os.close(fd)
+        except (OSError, termios.error) as error:
+            # A vanished VCP can also reject restoration. Preserve the read
+            # failure that ended the journal, including operator interrupts.
+            if not failed:
+                raise OSError(f"Serial cleanup failed: {error}") from error
 
 
 def main():
@@ -74,6 +87,7 @@ def main():
     input_group.add_argument("--input", help="JSONL file, or - for stdin")
     input_group.add_argument("--port", help="Explicit macOS/Linux serial port, read only")
     parser.add_argument("--seconds", type=float, default=60)
+    parser.add_argument("--baud", type=int, choices=(115200, 230400), default=115200)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--session-id", required=True)
     parser.add_argument("--device-id", required=True)
@@ -85,7 +99,7 @@ def main():
         return record(lines, args.out, args.session_id, args.device_id, args.source, transport)
     try:
         if args.port:
-            with serial_lines(args.port, args.seconds) as lines:
+            with serial_lines(args.port, args.seconds, baud=args.baud) as lines:
                 summary = capture(lines, "serial")
         elif args.input == "-":
             summary = capture(iter(lambda: sys.stdin.readline(4097), ""), "stdin")

@@ -164,6 +164,9 @@ class LiveSession:
             else:
                 # Replaying a raw session's JSON journal never opens or plays its WAV.
                 kind = validate(event, self.source, allow_raw=self.external_writer or self.replay)
+                if (self.latest_boot and kind == "features" and
+                        (self.latest_boot.get("decision") == "ae_v3") != ("phase" in event)):
+                    raise ValueError("Boot and feature phase policy differ")
                 if ("printer_model" in self.metadata and kind in ("features", "boot") and
                         (event.get("v") != 2 or event.get("raw_capture", False))):
                     raise ValueError("Printer sessions require normal v2 firmware")
@@ -257,7 +260,8 @@ class LiveSession:
             status = "replay" if self.replay else "live"
             if self.calibration and not self.calibration["valid"]:
                 pattern = "LD2_LD3"
-            elif feature["state"] == "calibrating" and feature["cal_seen"] == feature["cal_target"] and not self.calibration:
+            elif (feature["state"] == "calibrating" and feature.get("phase", "startup") == "startup"
+                  and feature["cal_seen"] == feature["cal_target"] and not self.calibration):
                 # Attaching after a rejection misses the one-time summary.
                 status = "missing_summary"
             else:

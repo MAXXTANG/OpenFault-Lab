@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -271,6 +272,60 @@ class EventTests(unittest.TestCase):
             capture("bad_health", dict(health, sample_rate_hz=True))
         with self.assertRaises(ValueError):
             capture("raw_health", dict(health, pcm=[1, 2, 3]))
+
+    @unittest.skipUnless(os.name == "posix", "virtual serial test requires POSIX")
+    def test_serial_disconnect_keeps_primary_error_and_prefix(self):
+        import errno
+        import pty
+        import termios
+        master, slave = pty.openpty()
+        output = self.root/"interrupted"
+        try:
+            failure = termios.error(errno.ENXIO, "test restore failed")
+            with patch("termios.tcsetattr", side_effect=[None, failure]) as setter:
+                with self.assertRaisesRegex(OSError, "test device gone"):
+                    with serial_lines(os.ttyname(slave), 1) as lines:
+                        sequence = [(json.dumps(event())+"\n").encode(), OSError(errno.ENXIO, "test device gone")]
+                        with patch("select.select", return_value=([slave], [], [])), patch("os.read", side_effect=sequence):
+                            record(lines, output, "fake", "dev", "synthetic", "serial")
+                self.assertEqual(setter.call_count, 2)
+            summary = json.loads((output/"session.json").read_text())
+            self.assertFalse(summary["complete"])
+            self.assertIn("test device gone", summary["error"])
+            self.assertEqual(summary["feature_events"], 1)
+            self.assertEqual(len((output/"events.jsonl").read_text().splitlines()), 1)
+            with patch("termios.tcsetattr", side_effect=[None, termios.error(errno.ENXIO, "cannot restore")]):
+                with self.assertRaisesRegex(OSError, "Serial cleanup failed"):
+                    with serial_lines(os.ttyname(slave), 1):
+                        pass
+        finally:
+            os.close(master)
+            os.close(slave)
+
+    @unittest.skipUnless(os.name == "posix", "virtual serial test requires POSIX")
+    def test_diagnostic_rate_and_restore(self):
+        import pty
+        import termios
+        with self.assertRaisesRegex(ValueError, "Unsupported feature baud"):
+            with serial_lines("unused", 1, baud=9600):
+                pass
+        if not hasattr(termios, "B230400"):
+            self.skipTest("No 230400 baud constant")
+        master, slave = pty.openpty()
+        try:
+            previous = termios.tcgetattr(slave)
+            with serial_lines(os.ttyname(slave), 1, baud=230400) as lines:
+                self.assertEqual(termios.tcgetattr(slave)[4:6], [termios.B230400]*2)
+                os.write(master, (json.dumps(event())+"\n").encode())
+                self.assertEqual(json.loads(next(lines)), event())
+            # PTY drivers can change kernel-maintained flags on close.
+            restored = termios.tcgetattr(slave)
+            self.assertEqual(restored[4:6], previous[4:6])
+            modes = termios.ICANON | termios.ECHO
+            self.assertEqual(restored[3] & modes, previous[3] & modes)
+        finally:
+            os.close(master)
+            os.close(slave)
 
     @unittest.skipUnless(os.name == "posix", "virtual serial test requires POSIX")
     def test_serial_adapter_with_virtual_terminal(self):

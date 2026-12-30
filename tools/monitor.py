@@ -23,6 +23,7 @@ def main():
     parser.add_argument("--session-id", required=True)
     parser.add_argument("--device-id", default="nucleo_c5a3zg_01")
     parser.add_argument("--seconds", type=float, default=30)
+    parser.add_argument("--baud", type=int, choices=(115200, 230400), default=115200)
     args = parser.parse_args()
     if not 0 < args.seconds <= 86400:
         parser.error("--seconds must be finite, positive, at most 86400")
@@ -52,7 +53,8 @@ def main():
             else:
                 print(json.dumps(event), flush=True)
             yield line
-    manager = serial_lines(args.port, args.seconds, align=True, boundary_stats=boundary) if args.port else nullcontext(None)
+    manager = serial_lines(args.port, args.seconds, align=True, boundary_stats=boundary,
+                           baud=args.baud) if args.port else nullcontext(None)
     try:
         print(f"{args.source.upper()} INPUT — derived features only; no raw audio", flush=True)
         with manager as live:

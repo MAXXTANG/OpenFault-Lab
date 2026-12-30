@@ -8,10 +8,14 @@ from .pipeline import SLUG, dump
 FIELDS = {"v", "source", "seq", "uptime_ms", "state", "rms_milli", "dominant_hz", "score_milli", "clipped"}
 FIELDS_V2 = (FIELDS-{"rms_milli"}) | {"rms_dbfs_centi", "rms_ppb", "bands_dbfs_centi", "sample_rate_hz",
                                                    "overruns", "cal_seen", "cal_target", "cal_accepted", "cal_rejected", "settling"}
+FIELDS_PHASE = FIELDS_V2 | {"phase", "base_state", "base_milli"}
 BOOT_V2 = {"type", "v", "target", "mode", "sample_rate", "window", "raw_audio_storage", "raw_capture", "raw_bits",
            "baud", "reset_flags", "transport_spike", "std_floor_db_centi", "enter_milli", "exit_milli", "enter_windows", "exit_windows"}
 CAL_FIELDS = {"type", "v", "seen", "accepted", "rejected_clipped", "rejected_outlier", "clipped_samples",
               "mean_dbfs_centi", "std_db_centi", "valid"}
+SHADOW_TIMES = ("dsp_us", "infer_us", "format_us", "tx_us", "loop_us")
+SHADOW_FIELDS = {"type", "feature_seq", "mse_milli", "valid", "skipped", "late", *SHADOW_TIMES}
+FIT_FIELDS = SHADOW_FIELDS | {"fit_state", "fit_milli"}
 CONTROL_FIELDS = {"boot": {"type", "target", "mode", "sensors_connected", "sample_rate", "window", "raw_audio_storage"},
                   "calibration_reset": {"type"}, "error": {"type", "error"},
                   "health": {"type", "sample_rate_hz", "captured_windows", "processed_windows", "overruns", "process_ms_max"}}
@@ -27,8 +31,12 @@ def validate(event, source, allow_raw=False):
     if "type" in event:
         kind = event["type"]
         if kind == "boot" and event.get("v") == 2:
-            if set(event) != BOOT_V2 or type(event["v"]) is not int:
+            if set(event) not in (BOOT_V2, BOOT_V2 | {"decision"}) or type(event["v"]) is not int:
                 raise ValueError("Invalid v2 boot fields")
+            if "decision" in event and (event["decision"] not in ("ae_v1", "ae_v2", "ae_v3") or source != "microphone" or
+                                        event["raw_capture"] or event["sample_rate"] != 15957 or
+                                        event["baud"] != 230400):
+                raise ValueError("Unexpected model decision configuration")
             if event["mode"] != source or event["target"] != "NUCLEO-C5A3ZG":
                 raise ValueError("Boot mode/target mismatch")
             if event["raw_audio_storage"] is not False or type(event["raw_capture"]) is not bool:
@@ -46,12 +54,40 @@ def validate(event, source, allow_raw=False):
             if event["enter_milli"] <= event["exit_milli"] or event["raw_bits"] not in ((16, 24) if event["raw_capture"] else (0,)):
                 raise ValueError("Inconsistent v2 boot parameters")
             return kind
+        if kind == "shadow":
+            if source != "microphone" or set(event) not in (SHADOW_FIELDS, FIT_FIELDS):
+                raise ValueError("Unexpected shadow fields or source")
+            if (not integer(event["mse_milli"], -1, 2_000_000_000) or
+                    any(not integer(event[k], 0, 2**32 - 1) for k in SHADOW_FIELDS - {"type", "mse_milli"})):
+                raise ValueError("Invalid shadow telemetry")
+            if "fit_state" in event:
+                state, value = event["fit_state"], event["fit_milli"]
+                if (state not in ("idle", "collecting", "guard", "ready", "rejected") or
+                        not integer(value, -1, 2_000_000_000) or
+                        (value >= 0 and (state != "ready" or event["mse_milli"] < 0))):
+                    raise ValueError("Invalid band fit telemetry")
+            seq = event["feature_seq"]
+            if (seq % 64 != 31 or (event["valid"] + event["skipped"] - 1) % 2**32 != seq or
+                    max(event[k] for k in SHADOW_TIMES) != event["loop_us"]):
+                raise ValueError("Inconsistent shadow sequence or timing")
+            return kind
+        if kind == "calibration_reset" and "reason" in event:
+            if source != "microphone" or set(event) != {"type", "reason"} or event["reason"] != "auto_retry":
+                raise ValueError("Unexpected calibration reset reason")
+            return kind
         if kind == "calibration_summary":
             extended = CAL_FIELDS | {"reason", "min_signal_dbfs_centi"}
-            if set(event) not in (CAL_FIELDS, extended) or type(event["v"]) is not int or event["v"] != 2 or type(event["valid"]) is not bool:
+            if set(event) not in (CAL_FIELDS, extended, extended | {"fit_high", "hf_comp"}) or type(event["v"]) is not int or event["v"] != 2 or type(event["valid"]) is not bool:
                 raise ValueError("Invalid calibration summary")
+            if "fit_high" in event and (source != "microphone" or type(event["hf_comp"]) is not bool or
+                    event["seen"] != 436 or not integer(event["fit_high"], -1, 420) or
+                    (event["valid"] and not 0 <= event["fit_high"] <= 21)):
+                raise ValueError("Invalid ae_v2 calibration counts")
+            if event.get("reason") == "model_reference_mismatch" and event.get("fit_high", -1) <= 21:
+                raise ValueError("Missing evidence of model mismatch")
             if "reason" in event:
-                if (event["reason"] not in ("none", "no_signal", "excess_rejection", "unstable_baseline") or
+                if (event["reason"] not in ("none", "no_signal", "excess_rejection", "unstable_baseline",
+                                             "invalid_band_reference", "model_reference_mismatch") or
                         not integer(event["min_signal_dbfs_centi"], -16000, -1) or
                         (event["valid"] != (event["reason"] == "none"))):
                     raise ValueError("Invalid calibration reason/guard")
@@ -87,7 +123,21 @@ def validate(event, source, allow_raw=False):
     version = event.get("v")
     if type(version) is not int or version not in (1, 2) or event.get("source") != source:
         raise ValueError("Telemetry version/source mismatch")
-    if set(event) != (FIELDS if version == 1 else FIELDS_V2):
+    if version == 2 and set(event) == FIELDS_PHASE:
+        phase, base = event["phase"], event["base_state"]
+        if (source != "microphone" or event["sample_rate_hz"] != 15957 or event["cal_target"] != 436
+                or not integer(event["base_milli"], 0, 10**9)
+                or base not in ("calibrating", "normal", "anomaly")
+                or phase not in ("startup", "transition", "learning", "checking", "uncertain",
+                                 "idle", "running", "cooldown", "signal_loss")
+                or (base == "calibrating") != (phase == "startup")
+                or (base == "calibrating" and event["base_milli"] != 0)
+                or (phase != "startup" and event["cal_seen"] != 436)
+                or (phase in ("idle", "running", "signal_loss")) == (event["state"] == "calibrating")
+                or (event["state"] == "calibrating" and event["score_milli"] != 0)
+                or (phase == "signal_loss" and (event["state"] != "anomaly" or event["score_milli"] != 3000))):
+            raise ValueError("Invalid ae_v3 phase or baseline diagnostic")
+    elif set(event) != (FIELDS if version == 1 else FIELDS_V2):
         raise ValueError("Telemetry fields differ from schema; raw/extra fields are not accepted")
     if event["state"] not in ("calibrating", "normal", "anomaly"):
         raise ValueError("Unknown detector state")
