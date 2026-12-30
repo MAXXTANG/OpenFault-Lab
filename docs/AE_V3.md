@@ -2,6 +2,16 @@
 
 This experimental policy uses the existing ICS-43434, the C5 and the same 12 → 6 → 12 autoencoder. It requires a trusted local profile export and the corresponding network header. The [B revision replay log](VALIDATION.md#ae_v3-b-revision) distinguishes simulated starts, physical telemetry and injected features. No printer connection is needed by the firmware.
 
+## Testing the B revision
+
+The [paired results](validation/ae_v3_b_2026-12-30.csv) compare the previous and revised policies with the same network, eleven profiles and input boundaries. The [validation record](VALIDATION.md#ae_v3-b-revision) covers the separate synthetic stress checks and the RAM image hash. Short commit IDs in the experiment log identify local development revisions. The [public code snapshot](https://github.com/MAXXTANG/OpenFault-Lab/commit/1e04ba0c4638a0e2bae319b826d628845bd9da4b) has the same tracked files as the tested local revision `28161da`.
+
+- **Captures.** Each `attachment_NN` starts with empty references. Divide the sum of running windows by the sum of all windows in that group. Keep short captures and failed starts in the denominator. Alert columns count windows, so a long alert can span many rows of telemetry within one case.
+- **Simulated starts.** Each `restart_HHMM` starts at a local five-minute boundary (UTC+8). These probes overlap the captures. Analyze them separately. A blank wait means the case never entered operation. Times start at the first feature, exclude microphone warmup and use 1,024 samples at 15,957 Hz per window.
+- **Limits.** The CSV contains counts and elapsed times only. Local journals, network weights, installation profiles and firmware images are excluded. The public synthetic tests can run without these inputs. Replaying this exact job requires the original local inputs.
+
+For the next hardware trial, keep the network, profiles and thresholds fixed. Record firmware identity, microphone placement and a new session identifier. Capture idle, preparation, sustained printing, finishing and at least five minutes after completion. Keep every USB reconnection in its own segment. Compare requested LED states with physical observations and check for overruns and resets. Mark printer observations separately so a quiet pause can be distinguished from confirmed completion. Report the delay to running, time spent unconfirmed, alert episodes and recovery before tuning again.
+
 ## What the lights mean
 
 | Phase | Indication | Interpretation |

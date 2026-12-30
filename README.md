@@ -4,9 +4,22 @@ OpenFault Lab learns the sound of one repeatable operating phase and flags chang
 
 **[Start with the P1S placement and calibration guide](docs/P1S_QUICKSTART.md)** · [Six-wire pinout](docs/ACOUSTIC_MVP.md#wiring) · [Validation evidence](docs/VALIDATION.md)
 
-## Single-microphone target
+## ae_v3 B revision · December 30, 2026
 
-The [ae_v3 acoustic phase pilot](docs/AE_V3.md) uses five-second sound profiles to separate idle, preparation and operation. It checks an operating reference before arming the LEDs and freezes the fit during monitoring. [Validation](docs/VALIDATION.md#ae_v3-development) covers native replay and cross-compilation. The physical print capture used ae_v2.
+**Offline regression passed. A trial on the C5 with a different print is next.** The [acoustic phase detector](docs/AE_V3.md) can retry a rejected operating reference after the sound stabilizes. It keeps the accepted reference fixed. When several bands fall together, it checks for idle before deciding whether to alert.
+
+| One P1S development job | Previous B | Revised B |
+| --- | ---: | ---: |
+| Red during finishing | 40.94 s | 0 s |
+| Five-minute simulated starts reaching operation | 14 / 15 | 15 / 15 |
+| Median wait among successful starts | 71.94 s | 34.46 s |
+| Operating coverage across 13 separate captures | 69.17% | 84.67% |
+
+The last 40.94 s became 36.45 s of blue confirmation followed by 4.49 s of green idle. Neither counts as monitored operation. The restart probes reuse the same print. They cannot establish fault detection accuracy. The old and new versions each alerted in only 6 of 60 synthetic trials with a uniform 12 dB gain increase.
+
+[Validation and limitations](docs/VALIDATION.md#ae_v3-b-revision) · [28 paired results (CSV)](docs/validation/ae_v3_b_2026-12-30.csv) · [How to read the results and test the next print](docs/AE_V3.md#testing-the-b-revision)
+
+## Single-microphone target
 
 [Hardware and optional C5 model](docs/C5_AUDIO_PLAN.md) · [Printer observations and reference repositories](docs/PRINT_CONTEXT.md)
 
@@ -19,10 +32,10 @@ The optional 12 → 6 → 12 autoencoder ran on the STM32 in SRAM during one pri
 | Area | Evidence | Next check |
 | --- | --- | --- |
 | Board and microphone | Normal v2 was programmed and verified on December 2. It sends derived features over ST-LINK USB. | Confirm microphone-v2 telemetry before each trial. |
-| Continuous capture | [After print completion](docs/VALIDATION.md#shared-hub-delivery-after-print-completion), one hub attachment delivered 9,661 consecutive windows in 619.889 s. All 151 sampled model scores matched. | Test through calibration and printing. The earlier timing peak and interrupted sessions still need investigation. |
-| Calibration | The [ae_v2 SRAM trial](docs/VALIDATION.md#ae_v2-board-trial) completed its first automatic fit in 30.027 s. The board accepted 429/436 windows at 3.09 dB scatter as an ambient reference. | Keep the stricter printer-data screen. Test separate references for idle and sustained printing. |
-| Software | Both suites passed 24/24. In replay of the [ae_v1 startup](docs/VALIDATION.md#automatic-startup-on-the-physical-c5), ae_v2 reduced alert windows from 488 to 66 out of 556. The live idle reference still triggered during machine startup. | Test independent jobs, environmental interruptions and uninterrupted USB delivery. |
-| P1S | One job supplies early training and later replay data. | Use independent jobs for threshold selection and evaluation. Mechanical diagnosis remains unvalidated. |
+| Capture | [One print](docs/VALIDATION.md#p1s-monitoring-through-completion-and-ae_v3-regression) yielded 116,484 C5 windows. The initial ae_v2 RAM session ended early. Later telemetry matched the earlier Flash policy. | Track USB gaps and boot identity separately. |
+| Calibration | Ten of 13 original captures still did not reach operating monitoring. Two simulated starts took longer with the revision. | Check cold starts, idle and changing sound levels on a new job. |
+| Software | Native and ASan/UBSan suites passed 26/26 each. Two C5 RAM builds matched byte for byte. | Measure C5 timing, stack margin and LED behavior with revised B. |
+| P1S | The same job informed the profiles and the decision rules. | Keep the next print separate from development data and retain the idle tail. |
 
 For a job already printing, skip the idle comparison and record it as missing. Keep the printer running normally. Start feature logging before calibration. After a usable calibration, mark a fresh minute of comparable operation. See the [pilot procedure](docs/P1S_QUICKSTART.md) and [evidence log](docs/VALIDATION.md).
 
@@ -60,7 +73,7 @@ P1S sound ···> ICS-43434 ── I2S ──> NUCLEO-C5A3ZG ──> B1 and thre
                                             └── USB features ──> optional local view
 ```
 
-Compare three independent runs of the same print phase. The detector uses a frozen dB baseline. Twelve frequency bands are available for analysis only. The former guarded fan protocol and experimental raw build remain separate historical or research paths.
+Compare three independent runs of the same print phase. The earlier Flash detector uses a frozen dB baseline. The experimental ae_v3 build uses all twelve bands for on-device inference. The former guarded fan protocol and experimental raw build remain separate historical or research paths.
 
 ## How it will be evaluated
 
