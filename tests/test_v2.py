@@ -415,6 +415,72 @@ class V2Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "explicit ground"):
             review_session(output, {"A": "normal"}, output/"bad.json")
 
+    def test_led_freshness_and_board_state_are_independent_of_printer_screen(self):
+        doc = metadata()
+        del doc["fan_model"], doc["supply_voltage_v"]
+        doc.update(printer_model="Bambu Lab P1S", print_job="fixture_A", reference_phase="walls")
+        session = LiveSession(self.root/"lamps", doc, "microphone")
+
+        def indicator():
+            value = session.snapshot()["indicator"]
+            return value["status"], value["pattern"]
+
+        def send(event):
+            session.consume({"event": event})
+
+        summary = {"type": "calibration_summary", "v": 2, "seen": 468, "accepted": 468,
+                   "rejected_clipped": 0, "rejected_outlier": 0, "clipped_samples": 0,
+                   "mean_dbfs_centi": -5550, "std_db_centi": 405, "valid": True,
+                   "reason": "none", "min_signal_dbfs_centi": -12000}
+        with mock.patch("openfault.live.time.monotonic", return_value=session.start) as clock:
+            self.assertEqual(indicator(), ("waiting", None))
+            send(dict(self.events[1], source="microphone"))
+            self.assertEqual(indicator(), ("live", "LD3"))
+            send(summary)
+            send(dict(self.events[501], source="microphone"))
+            self.assertFalse(session.snapshot()["summary"]["printer_baseline_usable"])
+            self.assertEqual(indicator(), ("live", "LD1"))
+            clock.return_value += 2.01
+            send({"type": "health", "sample_rate_hz": 15957, "captured_windows": 502,
+                  "processed_windows": 502, "overruns": 0, "process_ms_max": 12})
+            self.assertEqual(indicator(), ("stale", None))
+            send(dict(self.events[550], source="microphone"))
+            self.assertEqual(indicator(), ("live", "LD2"))
+            send({"type": "calibration_reset"})
+            self.assertEqual(indicator(), ("waiting", None))
+            send(dict(self.events[551], source="microphone", state="calibrating"))
+            self.assertEqual(indicator(), ("missing_summary", None))
+            send(dict(summary, valid=False, reason="unstable_baseline"))
+            self.assertEqual(indicator(), ("live", "LD2_LD3"))
+            send(dict(self.events[0], mode="microphone"))
+            self.assertEqual(indicator(), ("waiting", None))
+            send(dict(self.events[501], source="microphone"))
+            self.assertEqual(indicator(), ("live", "LD1"))
+            session.finish()
+            self.assertEqual(indicator(), ("ended", None))
+
+    def test_led_source_and_disconnect_handling(self):
+        normal = dict(self.events[501], source="microphone")
+        legacy = {key: normal[key] for key in ("seq", "uptime_ms", "state", "source",
+                                               "score_milli", "clipped", "dominant_hz")}
+        legacy.update(v=1, rms_milli=1)
+        for name, event in (("legacy", legacy), ("raw", normal), ("synthetic", self.events[501])):
+            session = LiveSession(self.root/name, metadata(raw=name == "raw"), event["source"], replay=True)
+            session.consume({"host_elapsed_ms": 0, "event": event})
+            session.finish()
+            self.assertEqual(session.snapshot()["indicator"]["status"], "unsupported")
+        replay = LiveSession(self.root/"saved", metadata(), "microphone", replay=True)
+        replay.consume({"host_elapsed_ms": 0, "event": normal})
+        replay.finish()
+        self.assertEqual(replay.snapshot()["indicator"], {"status": "replay", "pattern": "LD1", "age_ms": None})
+        session = LiveSession(self.root/"disconnected", metadata(), "microphone")
+        session.consume({"event": normal})
+        source = mock.Mock()
+        source.rows.side_effect = OSError("USB disconnected")
+        session.run(source)
+        self.assertEqual(session.snapshot()["indicator"]["status"], "error")
+        self.assertIsNone(session.snapshot()["indicator"]["pattern"])
+
     def test_retained_linear_rule_can_compare_v2(self):
         path = self.root/"v2.jsonl"; path.write_text("\n".join(self.json_lines)+"\n")
         result = linear_reference(path)

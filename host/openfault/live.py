@@ -10,6 +10,8 @@ from .events import validate, unwrap, Continuity
 from .pipeline import dump
 from .session import MarkerState, marker_row, validate_marker, printer_baseline_usable, PRINTER_STD_LIMIT_CENTI
 
+LED_TIMEOUT_S = 2.0
+
 
 class ReplaySource:
     def __init__(self, path, speed=1.0, stop=None):
@@ -105,6 +107,8 @@ class LiveSession:
         self.calibration = None
         self.calibration_failures = 0
         self.latest_boot = None
+        self.last_feature = None
+        self.last_feature_time = None
         self.finished = False
         self.markers_stopped = False
         self.error = None
@@ -167,6 +171,8 @@ class LiveSession:
             self.last_input_ms = row.get("host_elapsed_ms", 0)
             if kind == "features":
                 self.feature_count += 1
+                self.last_feature = event
+                self.last_feature_time = time.monotonic()
                 self.clipped += event["clipped"]
                 self.overruns = max(self.overruns, event.get("overruns", 0))
             elif kind == "health":
@@ -174,9 +180,11 @@ class LiveSession:
             elif kind == "boot":
                 self.latest_boot = event
                 self.calibration = None
+                self.last_feature = self.last_feature_time = None
             elif kind == "calibration_reset":
                 self.resets += 1
                 self.calibration = None
+                self.last_feature = self.last_feature_time = None
             elif kind == "calibration_summary":
                 self.calibration = event
                 self.calibration_failures += not event["valid"]
@@ -227,7 +235,38 @@ class LiveSession:
             if self.stream:
                 self.stream.close(); self.stream = None
 
+    def _indicator(self):
+        """Expected normal-v2 LED command, independent of the host's baseline screen."""
+        feature = self.last_feature
+        age = None if self.last_feature_time is None else time.monotonic() - self.last_feature_time
+        pattern = None
+        if self.error or self.overruns:
+            status = "error"
+        elif self.finished and not self.replay:
+            status = "ended"
+        elif self.source != "microphone" or self.external_writer or self.metadata.get("raw_capture") or (
+                self.latest_boot and self.latest_boot.get("raw_capture")):
+            status = "unsupported"
+        elif feature is None:
+            status = "waiting"
+        elif feature["v"] != 2:
+            status = "unsupported"
+        elif not self.replay and age >= LED_TIMEOUT_S:
+            status = "stale"
+        else:
+            status = "replay" if self.replay else "live"
+            if self.calibration and not self.calibration["valid"]:
+                pattern = "LD2_LD3"
+            elif feature["state"] == "calibrating" and feature["cal_seen"] == feature["cal_target"] and not self.calibration:
+                # Attaching after a rejection misses the one-time summary.
+                status = "missing_summary"
+            else:
+                pattern = {"normal": "LD1", "anomaly": "LD2", "calibrating": "LD3"}[feature["state"]]
+        return {"status": status, "pattern": pattern,
+                "age_ms": round(age * 1000) if age is not None and not self.replay else None}
+
     def snapshot(self):
         with self.lock:
             return {"rows": list(self.rows), "summary": self._summary(), "boot": self.latest_boot,
-                    "calibration": self.calibration, "finished": self.finished, "replay": self.replay}
+                    "calibration": self.calibration, "finished": self.finished, "replay": self.replay,
+                    "indicator": self._indicator()}

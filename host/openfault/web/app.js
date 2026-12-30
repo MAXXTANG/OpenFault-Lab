@@ -13,9 +13,26 @@ function plot(id,values,min,max,lines=[]){
 }
 function db(e){return e.v===2?e.rms_dbfs_centi/100:e.rms_milli>0?20*Math.log10(e.rms_milli/1000):null;}
 function resetNames(flags){if(flags===undefined)return 'Not observed';let names=[[26,'PIN'],[27,'POWER'],[28,'SOFTWARE'],[29,'IWDG'],[30,'WWDG'],[31,'LOW POWER']].filter(([bit])=>((flags>>>bit)&1)).map(([,name])=>name);return names.length?names.join(' + '):'No flags (possibly cleared earlier)';}
+function drawIndicator(indicator){
+ const {pattern,status}=indicator||{status:'offline'};
+ const labels={LD1:'Green · normal',LD2:'Red · anomaly',LD3:'Blue · calibrating',LD2_LD3:'Alternating red and blue · calibration failed'};
+ const unknown={waiting:'Waiting for a new feature',stale:'Unknown · USB data stale',error:'Unknown · capture error',ended:'Capture ended',unsupported:'Normal microphone v2 only',missing_summary:'Unknown · calibration summary missing',offline:'Unknown · server unavailable'};
+ const active=['live','replay'].includes(status)&&labels[pattern]?pattern.split('_'):[];
+ for(const lamp of $('indicator').querySelectorAll('[data-led]'))lamp.classList.toggle('lit',active.includes(lamp.dataset.led));
+ const text=active.length?(status==='replay'?'Replay · ':'USB · ')+labels[pattern]:unknown[status]||'Unknown';
+ if($('ledNote').textContent!==text)$('ledNote').textContent=text;
+ if(['offline','stale','error','ended','waiting','missing_summary'].includes(status)){
+  $('state').textContent=status==='ended'?'ENDED':status==='waiting'?'WAITING':'UNKNOWN';$('state').className='';
+  $('score').textContent='—';$('db').textContent='—';$('calibration').textContent=text;
+ }
+}
+let refreshing=false;
 async function refresh(){
+ if(refreshing)return;
+ refreshing=true;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),1800);
  try{
-  const response=await fetch('/api/state');if(!response.ok)throw Error('Local server unavailable');snapshot=await response.json();
+  const response=await fetch('/api/state',{signal:controller.signal});if(!response.ok)throw Error('Local server unavailable');snapshot=await response.json();
   const {rows,summary:s,boot}=snapshot,features=rows.filter(r=>r.event?.seq!==undefined&&r.event?.v).map(r=>r.event),e=features.at(-1);
   $('mode').textContent=snapshot.replay?'REPLAY / EXISTING LABELS':s.raw_capture?'EXPERIMENT / RAW AUDIO':'LIVE USB / FEATURES ONLY';
   $('progress').textContent=s.error?'Capture stopped: '+s.error:snapshot.finished?(s.missing_sequence_events?'Capture ended with gaps · ':'Capture finished · ')+s.feature_events+' windows':s.feature_events+' windows received';
@@ -58,7 +75,12 @@ async function refresh(){
   activeScene=s.active_scene;$('markerStatus').textContent=activeScene?'Active scene: '+activeScene:'No active scene';
   $('start').disabled=snapshot.replay||snapshot.finished||!!s.error||!!activeScene;$('end').disabled=snapshot.replay||snapshot.finished||!!s.error||!activeScene;
   $('markerLog').replaceChildren();for(const row of rows.filter(r=>r.event?.type==='marker').slice(-20)){const li=document.createElement('li');li.textContent=`${row.host_time_utc||''} · ${row.event.edge.toUpperCase()} · ${row.event.scene}`;$('markerLog').append(li);}
- }catch(error){$('progress').textContent='Connection unavailable: '+error.message;}
+  drawIndicator(snapshot.indicator);
+ }catch(error){
+  snapshot=null;drawIndicator(null);$('start').disabled=$('end').disabled=true;
+  $('progress').textContent='Connection unavailable: '+error.message;
+ }
+ finally{clearTimeout(timer);refreshing=false;}
 }
 async function mark(edge){if(!snapshot||snapshot.finished||snapshot.replay)return;const scene=edge==='end'?activeScene:$('scene').value;try{const r=await fetch('/api/marker',{method:'POST',headers:{'Content-Type':'application/json','X-Marker-Token':snapshot.marker_token},body:JSON.stringify({scene,edge})});const result=await r.json();if(!r.ok)throw Error(result.error);await refresh();}catch(error){$('markerStatus').textContent=error.message;}}
 $('start').addEventListener('click',()=>mark('start'));$('end').addEventListener('click',()=>mark('end'));

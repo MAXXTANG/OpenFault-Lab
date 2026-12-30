@@ -4,6 +4,11 @@
 <body><main>
 <header><div><p class="eyebrow">OPENFAULT LAB / STM32C5</p><h1>Listen for change.</h1><p>Acoustic anomaly experiment · USB bench view</p></div><div class="connection"><strong id="mode">CONNECTING</strong><p id="progress">Waiting for a feature window</p></div></header>
 <div id="notice" role="status">Normal monitoring keeps features only. Operator markers provide the scene labels.</div>
+<div id="indicator" role="status" aria-live="polite">
+  <b>Expected board LEDs</b>
+  <span data-led="LD1">LD1</span><span data-led="LD2">LD2</span><span data-led="LD3">LD3</span>
+  <span id="ledNote">Waiting for microphone features</span>
+</div>
 <section class="metrics" aria-label="Current measurements">
 <article><p>AC energy</p><strong id="db">—</strong><small id="dbNote">dBFS · not calibrated sound pressure</small></article>
 <article><p>Deviation score</p><strong id="score">—</strong><small id="threshold">Entry / recovery thresholds unavailable</small></article>

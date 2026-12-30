@@ -13,6 +13,22 @@ Open `http://127.0.0.1:8765`. A clean venv can run replay without installing ser
 
 For the [P1S pilot](P1S_QUICKSTART.md) use [session.p1s.example.json](../dataset/session.p1s.example.json) with measured placement, print job, phase and firmware provenance. It requires v2 microphone features. The dashboard flags a missing summary or a reported standard deviation over 3.00 dB, including on older firmware. A failed fit leaves the stream running for B1 retry.
 
+### Expected board LEDs
+
+For normal v2 microphone features, the dashboard infers the expected LED command from the same detector state used by [the firmware](../firmware/stm32c5/main.c) and [board driver](../firmware/stm32c5/board.c). No GPIO read, camera, debugger or additional hardware is required. The display cannot confirm that a physical lamp is lit.
+
+| Display | Meaning |
+| --- | --- |
+| LD1 green | The board reports normal. Check the separate host baseline assessment before accepting the measurement. |
+| LD2 red | The board reports an acoustic deviation. This alone cannot establish a printer fault. |
+| LD3 blue | The detector is settling or collecting reference windows. |
+| LD2 and LD3, labeled alternating | The board sent a failed calibration summary. The display identifies the pattern without attempting to synchronize its phase. |
+| No highlighted lamp | Read the adjacent reason. A boot or B1 reset clears the previous prediction. A full calibration count still marked calibrating needs its summary to disambiguate the result. |
+
+Live estimates expire after two seconds without a validated feature, even if health messages continue. The next dashboard poll clears the display. A stopped live capture, error or unreachable server also clears the current values. Trend plots show historical readings. Replays retain the last estimate with a **Replay** label. Synthetic, legacy and identified raw sessions have no LED estimate.
+
+For a print trial, record the Bambu Studio layer, progress and observed motion at the boundaries of each capture. A later reading cannot establish the phase of an earlier recording. Printer status and acoustic telemetry have separate connections.
+
 For the earlier guarded fan setup, fill [session.example.json](../dataset/session.example.json) with actual fixture values and set `raw_capture=false` and the actual schema version.
 
 ```sh
