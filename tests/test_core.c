@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include "openfault.h"
+#include "i2s_pcm.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -69,6 +70,14 @@ static void test_telemetry(void) {
     f.ac_rms = NAN; CHECK(!of_format_event(text, sizeof(text), 0, 0, 0, &f, &d));
 }
 int main(void) {
+    CHECK(of_i2s_pcm16(0x7fffff00U, 1) == 32767);
+    CHECK(of_i2s_pcm16(0x80000000U, 1) == -32768);
+    CHECK(of_i2s_pcm16(0xffffff00U, 1) == 0);
+    CHECK(of_i2s_pcm16(0x010000ffU, 8) == 2048);
+    CHECK(of_i2s_pcm16(0xff000000U, 8) == -2048);
+    CHECK(of_i2s_pcm16(0x70000000U, 8) == 32767);
+    CHECK(of_i2s_pcm16(0x90000000U, 8) == -32768);
+    CHECK(of_i2s_pcm16(0x70000000U, 0) == 0);
     test_signals(); test_baseline(); test_telemetry();
     puts("PASS: signal features, FFT, calibration, debounce, invalid input, telemetry bounds");
     return 0;

@@ -1,0 +1,8 @@
+{
+  "normal_a1": "normal",
+  "transition_to_change": "exclude",
+  "change_voltage_low": "machine_change",
+  "transition_restore": "exclude",
+  "normal_a2": "normal",
+  "speech_playback": "environment"
+}

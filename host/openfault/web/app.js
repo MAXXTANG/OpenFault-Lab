@@ -1,0 +1,66 @@
+/* SPDX-License-Identifier: MIT */
+const $=id=>document.getElementById(id);
+let snapshot=null, activeScene=null;
+const bandEdges=Array.from({length:13},(_,i)=>60*Math.pow(125,i/12));
+function plot(id,values,min,max,lines=[]){
+ const c=$(id),ctx=c.getContext('2d'),w=c.width,h=c.height,p=45;
+ ctx.clearRect(0,0,w,h);ctx.font='14px system-ui';ctx.lineWidth=1;
+ const y=v=>h-28-(Math.max(min,Math.min(max,v))-min)/(max-min)*(h-48);
+ for(let i=0;i<5;i++){let v=min+(max-min)*i/4;ctx.strokeStyle='#253247';ctx.beginPath();ctx.moveTo(p,y(v));ctx.lineTo(w,y(v));ctx.stroke();ctx.fillStyle='#9baac0';ctx.fillText(v.toFixed(0),2,y(v)+5);}
+ for(const [v,color] of lines){ctx.strokeStyle=color;ctx.setLineDash([7,6]);ctx.beginPath();ctx.moveTo(p,y(v));ctx.lineTo(w,y(v));ctx.stroke();}ctx.setLineDash([]);
+ ctx.strokeStyle='#64d6cf';ctx.lineWidth=2;ctx.beginPath();let started=false;
+ values.forEach((v,i)=>{if(v===null){started=false;return;}let x=p+(w-p)*i/Math.max(1,values.length-1);if(!started){ctx.moveTo(x,y(v));started=true;}else ctx.lineTo(x,y(v));});ctx.stroke();
+}
+function db(e){return e.v===2?e.rms_dbfs_centi/100:e.rms_milli>0?20*Math.log10(e.rms_milli/1000):null;}
+function resetNames(flags){if(flags===undefined)return 'Not observed';let names=[[26,'PIN'],[27,'POWER'],[28,'SOFTWARE'],[29,'IWDG'],[30,'WWDG'],[31,'LOW POWER']].filter(([bit])=>((flags>>>bit)&1)).map(([,name])=>name);return names.length?names.join(' + '):'No flags (possibly cleared earlier)';}
+async function refresh(){
+ try{
+  const response=await fetch('/api/state');if(!response.ok)throw Error('Local server unavailable');snapshot=await response.json();
+  const {rows,summary:s,boot}=snapshot,features=rows.filter(r=>r.event?.seq!==undefined&&r.event?.v).map(r=>r.event),e=features.at(-1);
+  $('mode').textContent=snapshot.replay?'REPLAY / EXISTING LABELS':s.raw_capture?'EXPERIMENT / RAW AUDIO':'LIVE USB / FEATURES ONLY';
+  $('progress').textContent=s.error?'Capture stopped: '+s.error:snapshot.finished?(s.missing_sequence_events?'Capture ended with gaps · ':'Capture finished · ')+s.feature_events+' windows':s.feature_events+' windows received';
+  $('notice').textContent=snapshot.replay?'Replay demonstration. Scene labels are the saved operator markers.':s.raw_capture?'EXPERIMENTAL RAW CAPTURE — audio is being saved locally. Keep the room free of speech.':'Normal monitoring stores features only. Operator markers provide the scene labels.';
+  if(s.missing_sequence_events)$('notice').textContent='Sequence gaps detected. This session is not accepted as continuous. Inspect the saved quality counters and original journal.';
+  const entry=boot?boot.enter_milli/1000:6,exit=boot?boot.exit_milli/1000:3;
+  if(e){
+   const energy=db(e);$('db').textContent=energy===null?'Below v1 resolution':energy.toFixed(2)+' dBFS';
+   $('dbNote').textContent=e.v===1?'v1 approximation · legacy gain 8 · truncated RMS':'24-bit full scale · not dB SPL';
+   $('score').textContent=(e.score_milli/1000).toFixed(2);$('threshold').textContent=e.v===1?'Entry ≥6 for 3 windows · legacy immediate recovery':boot?`Entry ≥${entry} / recovery ≤${exit}`:'Boot not captured · thresholds unknown (plots show initial 6/3)';
+   $('state').textContent=e.state.toUpperCase();$('state').className=e.state;
+   $('calibration').textContent=e.v===2?`${e.settling?'Settling · ':''}${e.cal_seen}/${e.cal_target} collected · ${e.cal_accepted} accepted · ${e.cal_rejected} excluded`:'Legacy calibration: 32 windows; progress unavailable';
+   if(e.state==='calibrating')$('score').textContent='—';
+   const energyPoints=[],scores=[],tail=features.slice(-600);tail.forEach((f,i)=>{if(i&&((f.seq-tail[i-1].seq)>>>0)!==1){energyPoints.push(null);scores.push(null);}energyPoints.push(db(f));scores.push(f.state==='calibrating'?null:f.score_milli/1000);});
+   plot('energy',energyPoints,-120,0);plot('scores',scores,0,Math.max(10,Math.min(100,Math.max(...scores))),e.v===1?[[6,'#ff987e']]:[[entry,'#ff987e'],[exit,'#e7c582']]);
+   $('scoreCaption').textContent=e.v===1?'Legacy linear rule':'Bidirectional dB rule';
+   $('bands').replaceChildren();$('bandNote').textContent=e.v===1?'v1 did not record band energies.':'Twelve logarithmic bands. Not used in detection.';
+   (e.bands_dbfs_centi||[]).forEach((b,i)=>{const bar=document.createElement('div');bar.className='band';bar.style.height=Math.max(5,(b/100+160)/160*175)+'px';const label=document.createElement('span');label.textContent=bandEdges[i]<1000?Math.round(bandEdges[i])+' Hz':(bandEdges[i]/1000).toFixed(1)+'k Hz';const value=document.createElement('small');value.textContent=(b/100).toFixed(0);bar.append(label,value);$('bands').append(bar);});
+  }
+  const cal=snapshot.calibration;
+  const hostRejected=cal?.valid && s.printer_baseline_usable===false;
+  const lastSignal=rows.findLast(r=>r.event?.seq!==undefined||['boot','calibration_reset'].includes(r.event?.type))?.event;
+  if(cal?.valid===false||hostRejected){
+   const reason=hostRejected||cal.reason==='unstable_baseline'
+    ? `Unstable baseline · standard deviation ${(cal.std_db_centi/100).toFixed(2)} dB`
+    : ({no_signal:'Signal too low',excess_rejection:'Too few usable windows'}[cal.reason]||'Calibration rejected');
+   $('state').textContent=hostRejected?'HOST REJECTED BASELINE':'CALIBRATION FAILED';$('state').className='anomaly';
+   $('score').textContent='—';
+   if(hostRejected)$('scoreCaption').textContent='Board scores excluded · baseline too variable';
+   $('calibration').textContent=reason+(snapshot.replay||snapshot.finished?'':' · Wait for steady operation, then press and release B1.');
+  }else if(!cal && lastSignal?.type){
+   $('state').textContent='CALIBRATING';$('state').className='calibrating';
+   $('calibration').textContent='Waiting for the first window';$('score').textContent='—';
+  }else if(!cal && s.printer_baseline_usable===false && e?.state!=='calibrating'){
+   $('state').textContent='BASELINE UNKNOWN';$('state').className='calibrating';$('score').textContent='—';
+   $('calibration').textContent='No calibration summary in this session';
+  }
+  $('gaps').textContent=s.missing_sequence_events;$('overruns').textContent=s.overruns;$('clips').textContent=s.clipped_samples;$('reset').textContent=resetNames(boot?.reset_flags);$('boots').textContent=s.boot_events+' / '+s.calibration_resets;
+  $('quality').textContent=snapshot.calibration?JSON.stringify(snapshot.calibration,null,2):'Calibration summary not observed';
+  activeScene=s.active_scene;$('markerStatus').textContent=activeScene?'Active scene: '+activeScene:'No active scene';
+  $('start').disabled=snapshot.replay||snapshot.finished||!!s.error||!!activeScene;$('end').disabled=snapshot.replay||snapshot.finished||!!s.error||!activeScene;
+  $('markerLog').replaceChildren();for(const row of rows.filter(r=>r.event?.type==='marker').slice(-20)){const li=document.createElement('li');li.textContent=`${row.host_time_utc||''} · ${row.event.edge.toUpperCase()} · ${row.event.scene}`;$('markerLog').append(li);}
+ }catch(error){$('progress').textContent='Connection unavailable: '+error.message;}
+}
+async function mark(edge){if(!snapshot||snapshot.finished||snapshot.replay)return;const scene=edge==='end'?activeScene:$('scene').value;try{const r=await fetch('/api/marker',{method:'POST',headers:{'Content-Type':'application/json','X-Marker-Token':snapshot.marker_token},body:JSON.stringify({scene,edge})});const result=await r.json();if(!r.ok)throw Error(result.error);await refresh();}catch(error){$('markerStatus').textContent=error.message;}}
+$('start').addEventListener('click',()=>mark('start'));$('end').addEventListener('click',()=>mark('end'));
+document.addEventListener('keydown',event=>{if(event.repeat||/INPUT|TEXTAREA|SELECT/.test(event.target.tagName)||event.metaKey||event.ctrlKey||event.altKey)return;if(event.key.toLowerCase()==='s')mark('start');if(event.key.toLowerCase()==='e')mark('end');});
+refresh();setInterval(refresh,250);

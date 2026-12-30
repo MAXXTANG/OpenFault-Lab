@@ -1,5 +1,613 @@
 # Validation status
 
+## Pre-pilot reproducibility check
+
+Fresh builds using the commands in the December 16 section with output directories `build/github-check-native`, `build/github-check-san` and `build/github-check-normal` passed the native and ASan/UBSan suites (14/14 each) and JavaScript syntax check. The normal microphone binary matched the earlier candidate SHA-256 `0b28f8e6447a2f3ffc443b6269ac73275baac45167e5461cbe1bcbd02bc75105`. No board operation was part of this check.
+
+This source snapshot omits probe serial numbers, local recordings, firmware readbacks and raw bench journals. Identifiers in earlier log entries refer to local development commits. The lab retains those originals separately. The historical programming commands below are records of past work, with the probe identifier replaced by a placeholder.
+
+## December 16, 2026 — Calibration stability candidate and P1S pilot
+
+**Software only.** The last confirmed board installation is the December 2 normal v2 image. No device, printer, serial connection, audio capture, reset, memory write or protection change was involved in this work. [External P1S protocol](P1S_QUICKSTART.md) is ready for a first trial. The pilot needs only the NUCLEO-C5A3ZG and ICS-43434. The earlier fan and raw experiments remain separate.
+
+### Observed problem and candidate decision
+
+All ten completed real microphone calibrations in the two December 2 acceptance directories and the Stage B deployment journals had `valid=true`. The 1 s on / 2 s off tone retained 463 of 468 windows. Its reported 7.18 dB sample standard deviation implied an entry distance of 43.08 dB at the default factor of six. A high retention fraction alone did not exclude a mixture of levels.
+
+The candidate checks the retained sample standard deviation after the existing retention and no-signal guards. **Above 3.00 dB** it reports `unstable_baseline`, suppresses scoring and waits for B1. Equality passes. The original scatter, exclusion counts, thresholds and per-window schema are preserved. With the current score settings this limits accepted entry distances to 18 dB. The provisional cutoff separates the broadest mixed fits from the available ambient fits in this development sample. It was chosen after inspecting the data. Sensitivity and rejection rates on independent prints are unknown.
+
+### Feature replay
+
+Each replay used 32 settling and 468 collection windows in sequence. The host passed the saved centi-dBFS and clipping values through the actual shared C detector. Each of the ten retained counts matched the original. All ten deviations rounded to the recorded centi-dB value. Input precision and MCU floating-point behavior can affect borderline cases. Six ambient or quiet attempts and one intermittent tapping attempt passed. Both tones and sustained tapping failed. Two journals had no complete summary and contributed no attempt. The earlier interrupted synthetic transport run is outside this sample.
+
+| December 2 source | Retained / 468 | Recorded std, dB | Replay std, dB | Candidate |
+| --- | ---: | ---: | ---: | --- |
+| Stage B initial boot | 436 | 2.58 | 2.5816 | Accept |
+| Physical, awaiting power | 451 | 2.40 | 2.4010 | Accept |
+| Physical, black RESET | 464 | 2.25 | 2.2535 | Accept |
+| Physical, software reset | 462 | 1.60 | 1.5960 | Accept |
+| B1 quiet | 466 | 2.06 | 2.0593 | Accept |
+| B1 sustained tapping | 464 | 4.66 | 4.6562 | Reject |
+| B1 tapping bursts | 435 | 2.33 | 2.3259 | Accept |
+| Tone 1 s on / 2 s off | 463 | 7.18 | 7.1769 | Reject |
+| Tone 2 s on / 3 s off | 462 | 3.12 | 3.1242 | Reject |
+| Power-up C, second attempt | 430 | 2.40 | 2.3968 | Accept |
+
+### Checks and provenance
+
+Base `441a5460221b897d9756d34ca45ce5393d5dee25` plus working changes. AppleClang 21.0.0.21000401, CMake 4.1.2, Ninja 1.13.0, Python 3.12.8. Run from repository root with the local venv active. Equivalent commands are shown below. CMake was given the absolute paths to the venv Ninja and Python executables.
+
+```sh
+cmake -S . -B build/p1s-host -G Ninja
+cmake -S . -B build/p1s-san -G Ninja "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer"
+cmake --build build/p1s-host
+cmake --build build/p1s-san
+ctest --test-dir build/p1s-host --output-on-failure
+ctest --test-dir build/p1s-san --output-on-failure
+python tools/build_stm32.py --build build/p1s-normal --microphone
+node --check host/openfault/web/app.js
+# zsh recursive glob, local evidence only
+python tools/audit_calibration.py --driver build/p1s-host/replay_calibration \
+  outputs/*_acceptance_20261202_01/**/events.jsonl outputs/v2_stage_b_20261202_01/**/events.jsonl
+```
+
+- Native and ASan/UBSan CTest each passed **14/14**. Tests cover the exact boundary, invalid configuration, no-signal precedence, sustained suppression, retry, typed summaries, printer metadata, scene exclusion and discontinuous replay. The two replay drivers gave identical reports. Local derivatives are in `outputs/p1s_20261216/` as `input-sha256.json` and `calibrations.json`.
+- Node 24.24.0 syntax check and a simulated DOM check exercised missing summary, legacy rejection, MCU rejection, replay, reset and accepted states. No browser layout or physical USB test was performed. The host checks a rounded summary and keeps the firmware verdict separate. An earlier broad fit cannot qualify a labeled printer scene after a later successful retry.
+- Arm GNU 14.3.1 and the pinned STM32CubeC5 2.1.0 SDK built `build/p1s-normal/openfault.elf` with microphone ON and RAM execution, raw and spike OFF. ELF SHA-256 `2997fcb61312e3aa181deadcbcce6d044319cd2bc691754cff2538cb4954aae8`. BIN SHA-256 `0b28f8e6447a2f3ffc443b6269ac73275baac45167e5461cbe1bcbd02bc75105`. Text/data/BSS 24,056 / 96 / 34,888 bytes. File-backed load range `0x08000000..0x08005E57` (24,152 bytes, pages 0–2, 424 bytes spare). The bare-metal link reported nosys syscall stub warnings. No HAL, pin, clock or transport changes were made. This build has no deployment approval.
+
+**Still open** — Independent P1S same-phase repeatability, actual LED rejection and B1 retry, finalization timing and data continuity on the candidate, and labeled detection performance. Passing a fit does not rule out transient contamination, a consistently wrong phase or slow drift. No fault diagnosis follows from this replay.
+
+## December 2, 2026 — C power-up reset flags: minimum acceptance passed on attempt 2
+
+**C passed the handoff minimum on the second attempt:** one complete normal microphone-v2 boot with power-on/POR plus PIN flags, followed by more than 30 seconds of continuous features. Two manual power-cycle attempts were performed. **Attempt 1 remains incomplete**, with both boot events and its lack of features preserved separately; this is not two clean replications. The maintainer explicitly requested C after the earlier B-phase stop. Branch/HEAD remain `feat/board-mvp` / `441a5460221b897d9756d34ca45ce5393d5dee25`; the earlier uncommitted validation update was retained.
+
+| Attempt | Complete boots / raw reset flags | Features | Host / device feature span, s | Result |
+| --- | --- | ---: | --- | --- |
+| 1 | Two: `201326592 = 0x0C000000`, then `67108864 = 0x04000000` | 0 | Not available | **INCOMPLETE.** A second boot arrived before any features; the strict single-boot trial stopped. |
+| 2 | One: `201326592 = 0x0C000000` | 547, seq 0–546 | **35.038104 / 35.037** | **PASS for C minimum.** Zero sequence gaps, overruns or clipped samples; eight health records; observer exit 0. |
+
+### Flag interpretation and operator chronology
+
+The official [ST RM0522 Rev 1, section 9.3.4, printed page 253](https://www.st.com/resource/en/reference_manual/rm0522-stm32c5-series-armbased-32bit-mcus-stmicroelectronics.pdf#page=253) shows both POR and PIN flags set after power-on. The [RCC_RSR definitions, printed page 321](https://www.st.com/resource/en/reference_manual/rm0522-stm32c5-series-armbased-32bit-mcus-stmicroelectronics.pdf#page=321) name bit 27 `BORRSTF` but define it as the POR reset flag; bit 26 is `PINRSTF`, and bit 28 is `SFTRSTF`. Thus **0x0C000000 records POR + PIN**, while **0x04000000 records PIN only**. The local pinned `stm32c5a3xx.h` definitions agree. This verifies startup flag reception and interpretation, not a deliberately induced brownout or a voltage threshold.
+
+For attempt 1, the VCP disconnected and reconnected before both boot records. The first boot arrived at **14:06:19.155998 UTC** and the PIN-only boot at **14:06:39.201271 UTC**, approximately **20.045167 s** apart. The first boot had already appeared before the explicit release instruction. The maintainer subsequently confirmed pressing RESET before USB insertion and holding it continuously until instructed to release. That discrepancy is preserved without assigning a cause; no NRST electrical measurement was made. No feature data from another attempt was spliced into this failed trial.
+
+For attempt 2, the maintainer reported USB reinserted with RESET still held. Before the release instruction, the receive state showed the second VCP connection, no boot, no recorder error, and the port open for more than the startup-drain interval. After the instruction, a complete boot arrived at **14:10:14.854096 UTC**, followed by the sequence and spans above. Chat observations establish the reported actions; exact mechanical release timing was not independently measured. Verbatim reports, instruction-order notes and the clarification are retained in `operator-reports.jsonl`, each attempt's `interaction-order.json`, and `attempt-01-maintainer-clarification.json`.
+
+### Executed commands, versions and closed evidence
+
+```sh
+.venv/bin/python -B /private/tmp/openfault_onsite_C_power_reset.py --attempt 1
+.venv/bin/python -B /private/tmp/openfault_onsite_C_power_reset.py --attempt 2
+```
+
+Each watcher reused the receive-only `outputs/physical_acceptance_20261202_01/observe.py` against a new attempt directory. Its source SHA-256 remained `8130fe555f41c075056752edd8f09780c85f7a9b30d125c3b8ee21b1c43f70ab`. Exact child command arrays are in each `command.json`; the executed watcher and observer source copies are preserved in each directory. The VCP was selected by ST-LINK serial `STLINK_SERIAL_REDACTED` and opened read-only at **115200 8N1**, with no serial writes or DTR/RTS ioctls. All USB/RESET actions were performed by the maintainer; no programmer/debugger connection, reset command, Flash/SRAM/option-byte operation, firmware/parameter change, audio playback or raw-audio recording occurred. No commit or push.
+
+Versions: **Python 3.12.8, pyserial 3.5, macOS 27.2.1 arm64**, saved in `environment.json`. Each observer exited **0** and closed its VCP after an atomic stop request. The first exit reflects the watcher's deliberate stop on the second boot, not a successful continuous capture. Native CTest and cross-compilation were not rerun for these observation/documentation-only steps.
+
+Evidence: **`outputs/onsite_acceptance_20261202_01/C-power-reset/`**. `results.json` consolidates both outcomes. `attempt-01/` and `attempt-02/` retain separate original wire bytes, events, transport/control history, final state, command/log/source snapshots and audits. `reference-notes.json` records the official-source interpretation. `evidence-sha256.json` hashes the closed C evidence; the older A/B evidence and first-attempt closed hashes were independently rechecked unchanged.
+
+### Current baseline and remaining gates
+
+Attempt 2 also captured automatic startup calibration: **468 seen, 430 accepted, 38 outliers, zero clipped windows/samples, valid=true, reason=none**, reported mean **-73.22 dBFS**, std **2.40 dB**. This **supersedes the earlier pure-tone baseline**. It describes the startup ambient setup, with fan OFF per the last maintainer report; it is not fan-ON calibration or a fan/background comparison.
+
+**Verified:** a complete POR+PIN boot followed by the required continuous feature exposure on attempt 2. **Design decisions:** two independent trials, strict stop on an extra boot, no merging, automatic closure after at least 35 seconds of feature span. **Estimates/limits:** declared 15957 Hz and host timestamps do not independently measure sample-clock accuracy or NRST timing; the first-trial discrepancy remains unresolved. **Pending:** A requires a guard and fixed fixture before fan ON/OFF measurements; B still lacks an actual invalid-calibration state and retry. No further physical action is running or pending automatic execution.
+
+## December 2, 2026 — on-site pure-tone calibration attempts; stopped at two-attempt limit
+
+**The requested invalid-calibration/retry gate was not reached.** Both authorized pure-tone patterns produced valid calibration summaries. Playback and the receive-only recorder are now stopped; no third disturbance attempt, firmware/threshold change, commit or push occurred. Starting checkout: `feat/board-mvp`, HEAD `441a5460221b897d9756d34ca45ce5393d5dee25`, clean before preparation. Scope and order came from the maintainer-invoked `outputs/handoff_20261202/codex_onsite_acceptance.md`.
+
+| Work item | Result in this run |
+| --- | --- |
+| A — fan ON/OFF measurement validity | **NOT EXECUTED.** The maintainer reported no guard and the fan OFF. The handoff requires a guarded fan, so no fan-ON instruction or ABAB measurement was issued. |
+| B — invalid calibration and retry | **REQUIRED FAILURE/RETRY NOT VERIFIED.** Two B1-release trials completed, but both returned `valid=true`, reason `none`. The maintainer reported blue during the second calibration and LD1 on afterward. No invalid state, red/blue alternation or retry from an actual failed state was observed. |
+| C — power-up BOR/POR | **NOT EXECUTED in this earlier B phase.** This historical status is superseded by the C follow-up above. |
+
+### Maintainer-confirmed setup and source boundaries
+
+The maintainer reported **ROG A1425L 125, 14 cm**, rated **12 V**, supplied at **9 V**, **no guard**, fan **OFF**; voltage values are maintainer reports, not independent electrical measurements or verification of the fan's operating range. Microphone-to-fan distance was **15 cm**, outside direct airflow. The fixture was described as placed alongside; mechanical fastening and precise microphone angle were not confirmed. Air conditioner and dehumidifier were OFF, windows closed, with no speech during measurement. A six-second Mac playback check was reported audible at moderate volume, with speaker-to-microphone distance approximately **30 cm**. Exact reports are in `operator-reports.jsonl`; `session-metadata.json` separates confirmed fields and limits. Fan state is based on the maintainer's report, not inferred from firmware predictions.
+
+The two maintainer-provided WAVs were found in `~/Downloads/` and matched the handoff copies byte for byte. Offline checks confirmed **90 s, mono PCM16, 48000 Hz**, approximately **-12.001 dBFS peak**, the requested ON/OFF cadence checked in one-second bins across all 90 seconds, approximately 1 kHz by zero crossings, and no full-scale samples. Their SHA-256 values are **`8082e86fa49d184590f9697a051841e021ec3864e538f576b822812a6d06db80`** (1/2) and **`5a9c29b088cc3e58ae19f67f41bdf50669a9735f37bea07c331227f39ddee3c7`** (2/3). These are prerecorded test stimuli, not captured microphone audio.
+
+### Executed commands, versions and results
+
+Receive-only capture reused the previous strict observer, with atomic control-file replacement and startup boundaries retained separately:
+
+```sh
+.venv/bin/python -B outputs/physical_acceptance_20261202_01/observe.py outputs/onsite_acceptance_20261202_01/stream-01
+```
+
+It opened the VCP selected by ST-LINK serial `STLINK_SERIAL_REDACTED`, `/dev/cu.usbmodem21202`, at **115200 8N1** with `O_RDONLY`. No serial byte writes, DTR/RTS ioctls, programmer/debugger connection, reset command, halt, programming or option-byte access occurred. Versions recorded in `preflight.json`: **Python 3.12.8, pyserial 3.5, macOS 27.2.1 arm64**. The previous documented deployed image was not reread or independently identified in this run; the received events validate as normal microphone-v2 telemetry.
+
+The bounded six-second level check used `/usr/bin/afplay -v 0.25 -t 6` with the verified first WAV and returned **0**. Each full trial used `/usr/bin/afplay -v 0.25` with its respective WAV, without changing system volume. The orchestration commands were `.venv/bin/python -B /private/tmp/openfault_onsite_tone_attempt_01.py` and `.venv/bin/python -B /private/tmp/openfault_onsite_tone_attempt_02.py`; exact executed watcher sources are preserved as `B-tone-1s-2s-attempt-01/watcher.py` and `B-tone-2s-3s-attempt-02/watcher.py` in the evidence directory. The Mac player stopped deliberately when each summary arrived, with player return code **-15 (SIGTERM)**; this is an intentional player stop, not a capture failure. Exact player command arrays and timestamps are in each `started.json` / `result.json` and `audio-level-check-01.json`.
+
+| Attempt / commanded cadence | Seen / accepted | Rejected outliers | Clipped windows / samples | Mean, dBFS | Std, dB | Valid / reason | B1 reset to summary, host s |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| 1: 1 s ON / 2 s OFF | 468 / 463 | 5 (1.07%) | 0 / 0 | -68.73 | 7.18 | true / none | 32.109709 |
+| 2: 2 s ON / 3 s OFF | 468 / 462 | 6 (1.28%) | 0 / 0 | -74.05 | 3.12 | true / none | 32.111329 |
+
+Each trial contains exactly **32 settling + 468 collection windows**, **500 features**, with **zero sequence gaps, overruns or clipped samples** in the audited reset-to-summary interval. Host player gain was unchanged for the second, explicitly requested trial; the maintainer was instructed to retain the reported 30 cm position, which was not independently measured. Actual second-trial LED observations were **blue after B1 release**, then **LD1 on after completion**; their precise transition times were not provided. First-trial LED observations were not reported. These observations do not establish the untriggered failure indication or a retry from failure.
+
+The target was `valid=false`, `reason=excess_rejection`, with **accepted <351/468**. Actual accepted counts **463 and 462** are well above that boundary; rejected fractions were only **1.07% and 1.28%**. No threshold or disturbance was changed to manufacture a failure. A valid summary does not certify that a tone-contaminated baseline is representative of normal operation. **At the end of this earlier B phase, the learned baseline was from the second pulse trial. The later C startup calibration above supersedes it; a future fan test still requires its own normal fan-ON calibration.**
+
+### Closed evidence and acceptance limits
+
+Evidence directory: **`outputs/onsite_acceptance_20261202_01/`**. It contains `preflight.json`, `session-metadata.json`, verbatim `operator-reports.jsonl`, `tone-file-check.json`, `audio-level-check-01.json`, both attempt directories, and the consolidated `step-results.json`. `stream-01/` preserves the validated feature/control journal, original serial JSON bytes, transport/control history and final state. The closed stream has **21,699 features**, **zero sequence gaps**, **zero overruns**, and **no recorder errors**, including unlabelled setup and level-check exposure; it is not an ABAB fan dataset. The recorder exited **0** and closed the VCP after an atomic stop request. `evidence-sha256.json` hashes the evidence after closure. No microphone or loopback raw audio was recorded.
+
+**Verified facts:** two valid summaries with the counts above, continued feature reception, and the maintainer's stated second-trial LED sequence. **Design decisions:** keep the fan OFF without a guard, use the two prescribed rhythms at unchanged host gain, and stop after the second attempt. **Estimates:** approximately 1 kHz from offline zero crossings; host elapsed times and declared sample rate do not independently measure an audio clock. **Unverified:** actual calibration-failure indication and retry, fan/background band separation, power-up BOR/POR, physical stimulus SPL and causal diagnosis of the small rejection fractions. No CTest rerun or cross-build was needed for this observation/documentation-only run. Further physical work awaits the maintainer's next decision.
+
+## December 2, 2026 — Claude must-fix follow-up: M3 documentation
+
+This follow-up updates only `docs/SMOOTHING_ANALYSIS.md` and this validation record on `feat/board-mvp`, baseline HEAD `677697a80c72c7d2b3d9010c604c73d02528507d`. Existing uncommitted changes are preserved. M1, M2, M4 and M5 below were already implemented and checked by Claude; this pass records their scope and inspects their existing test evidence. No device access, firmware change, cross-build, commit or push occurred.
+
+### Previously completed corrections and corresponding checks
+
+| Review item | Correction already present | Corresponding check |
+| --- | --- | --- |
+| M1 — WAV finalization errors | `host/openfault/wav.py` attempts all close/finalization steps and retains the first exception. `host/openfault/raw.py` records `wav_finalize_error`, invalidates completion/integrity/evaluation and still attempts `session.json`; an existing capture error remains primary. A session-file write failure is attached to the primary error rather than hidden. | CTest `wav_recovery`: `WavRecoveryTests.test_close_preserves_first_error_and_still_closes_file`. CTest `host_v2`: `V2Tests.test_wav_close_error_preserves_original_error_and_session` and `V2Tests.test_close_failure_after_clean_eof_is_persisted_and_raised`. |
+| M2 — short WAV writes | The writer uses a buffered file, flushes each audio frame and checks the physical extent against `44 + expected_payload_bytes`. A short/misaligned write stops the writer and prevents further frame appends. | CTest `wav_recovery`: `WavRecoveryTests.test_short_write_aborts_before_another_frame_can_be_appended` and `WavRecoveryTests.test_lengths_visible_before_close`. |
+| M4 — unknown calibration validity | `audio_integrity_valid` is separate from `baseline_valid`; `valid_for_evaluation` requires `baseline_valid is True`. An unknown or failed baseline does not become evaluation-valid even when audio transport completes. | CTest `host_v2`: `V2Tests.test_audio_integrity_is_separate_from_known_baseline`, covering unknown, failed and valid baselines. |
+| M5 — historical v1 recovery wording | README explains that LD1 recovery means the score fell below the old rule, with the recovery-period level approximately **+16 dB** above calibration and the upward threshold approximately **+23 dB**; this does not establish an acoustic return to baseline. | Manual inspection of the README status paragraph and the existing v1 audit interpretation. No dedicated automated documentation test; CTest success is not evidence for this wording. |
+
+Recorded host verification from the already completed correction run:
+
+```sh
+.venv/bin/ctest --test-dir build/host-v2 --output-on-failure -V
+.venv/bin/ctest --test-dir build/sanitize-v2 --output-on-failure -V
+```
+
+Both recorded commands returned **0**, with **native CTest 12/12 PASS** and **ASan/UBSan CTest 12/12 PASS**. Exact command arrays and return codes: `outputs/claude_mustfix_20261202_01/test-commands.json`. Full evidence: `outputs/claude_mustfix_20261202_01/host-v2-ctest.log` and `outputs/claude_mustfix_20261202_01/sanitize-v2-ctest.log`. The sanitizer build cache includes `-fsanitize=address,undefined -fno-omit-frame-pointer`.
+
+The 12 CTest suites are `core`, `acoustic`, `calibration_failure_retry`, `clipped_anomaly_entry`, `no_signal_guard`, `raw_frames`, `synthetic_json`, `offline_pipeline`, `host_v2`, `spike_acceptance`, `wav_recovery` and `offline_smoothing`. The logs record **25 Python cases in host_v2**, **9 in wav_recovery** and **6 in offline_smoothing**. This pass read the logs and test definitions; it did **not rerun CTest**. These are host checks, not cross-compilation or hardware acceptance.
+
+### M3 — long-record cross-check and sensitivity limit
+
+Source: `outputs/claude_mustfix_20261202_01/smoothing-crosscheck.json`; recorded analysis invocation and return code **0**: `analysis-command.json` in the same directory. This documentation pass reran that offline analyzer against the recorded files into a temporary output and verified that the complete result matched the supplied JSON. Input hashes also matched, including closed `stream-03/events.jsonl` SHA-256 **`8a811792e5963054f39020018c1f2169d2b89de42817d795f48d7efc2902e683`**. The existing CTest `offline_smoothing` regression `SmoothingTests.test_crosscheck_keeps_calibration_center_and_counts_outside_time` checks the frozen-center/time-occupancy semantics on synthetic input; the recorded-data numbers below come from the JSON cross-check.
+
+Compare the `stability_30min` phase's causal one-second-smoothed values with each calibration's frozen, separately refitted `mean +/- 6 * max(sample std, 0.5 dB)` band. No band is recentered on the stability record. After warmup, **28,037 eligible output windows / 1799.203359 s** form the denominator, distinct from **1800.068251 s** of host span. The numerator sums `1024/sample_rate_hz` for each output window strictly outside the full-precision band. All predicted states remain included, with zero sequence-gap boundaries.
+
+| Recorded calibration | MCU reported mean, dBFS | Smoothed fit mean, dBFS | Hypothetical entry offset, dB | Frozen band, dBFS | Outside time, s | Outside time, % |
+| --- | ---: | ---: | ---: | --- | ---: | ---: |
+| Stage B initial boot | -70.67 | -70.0810 | ±12.18 | -82.2646 to -57.8974 | 0.642 | 0.0357 |
+| Controlled HotPlug/SWrst boot | -70.40 | -70.4662 | ±3.88 | -74.3433 to -66.5890 | 1423.538 | 79.1 |
+| Quiet B1 | -74.04 | -74.0056 | ±4.00 | -78.0076 to -70.0037 | 271.193 | 15.1 |
+| Continuous desk tapping during calibration | -70.29 | -70.0661 | ±4.27 | -74.3385 to -65.7938 | 1424.115 | 79.2 |
+| Two-second quiet / one-second tapping pattern | -73.79 | -72.3605 | ±11.44 | -83.8053 to -60.9158 | 1.155 | 0.0642 |
+
+The **30 full host-minute smoothed means** range from **-78.3070 to -73.2658 dBFS** (**5.0412 dB** span, approximately **-78.31 to -73.27 dBFS**); the final partial minute is excluded. The day's five **MCU-reported calibration means** range from **-74.04 to -70.29 dBFS** (**3.75 dB** span), distinct from the refitted smoothed means shown above. The thirty-minute mean, **-75.9484 dBFS raw / -75.9487 dBFS smoothed**, is lower than all reported and refitted calibration means.
+
+**Long-duration drift and differences between calibrations limit sensitivity here, rather than single-window noise. A 30-second calibration plus one-second smoothing does not support approximately 4 dB sensitivity.** The approximately 4 dB bands have **79.1%, 15.1% and 79.2%** outside-time occupancy despite their smaller short-calibration standard deviations. **Fan/fixture state was unconfirmed during the thirty minutes**, so the cause of the lower mean and level variation is unresolved. Pointwise occupancy does not replay entry/recovery persistence and must not be called a false-positive rate or detection accuracy.
+
+See [SMOOTHING_ANALYSIS.md](SMOOTHING_ANALYSIS.md) for the complete interpretation. No smoothing parameter was adopted. Power-up BOR/POR, actual calibration-failure LEDs/retry, fan controls and raw ABA remain outside this documentation pass. Work stops here for the maintainer's next decision.
+
+## December 2, 2026 — on-site observations, WAV recovery and offline smoothing
+
+The maintainer authorized ordered on-site power/reset/B1/calibration tests and a 30-minute fixed-fixture listen, then reported leaving and requested continued fixes. **Firmware and the deployed image remain unchanged; no commit or push. Overall physical acceptance is still partial:** the USB power-up boot flags were not captured, and neither tapping attempt produced an invalid calibration/red-blue failure state. Those items must not be marked passed from native tests or from a later valid calibration.
+
+### Physical observations and reset-cause contrast
+
+| Ordered step | Recorded evidence / result |
+| --- | --- |
+| USB unplug/replug | An early set of maintainer actions occurred before logger readiness and is not counted as acceptance evidence. The repeated unplug/replug was observed as VCP disconnect/reconnect, followed by feature seq 0, uptime 568 ms. Its received bytes contain **no boot event**; **BOR/POR is unverified**. USB enumeration/CDC timing is a plausible explanation for missing the header, not an instrumented diagnosis. |
+| Black RESET button | Maintainer reported pressing the black RESET once with USB connected; recorded boot **`0x04000000`**, **PIN only**. Matches the requested hardware-reset check. |
+| CubeProgrammer `-rst` | The first HotPlug/SWrst command returned 0 but its boot was missed because of a host recorder failure. After correction, one bounded repeat recorded **`0x14000000` = SFTRST + PIN**. Exact serial, **`mode=HOTPLUG reset=SWrst -rst -run`**; no programming/option operation. |
+| Quiet B1 calibration and LEDs | Recorded B1-release event, **32 settling + 468 collection windows**, approximately **32.110 s** reset-event-to-summary host time. **466 accepted / 2 outliers**, std **2.06 dB**, valid. Maintainer observed **blue during calibration, green on completion**. |
+| Continuous gentle desk tapping | B1 calibration **464 accepted / 4 outliers**, std **4.66 dB**, valid; maintainer reported green. **Did not trigger calibration failure**. |
+| Two seconds quiet / one second tapping | B1 calibration **435 accepted / 33 outliers**, std **2.33 dB**, valid; maintainer again reported green. **Did not trigger calibration failure**. Red/blue alternation and retry from an actual failed state remain unverified. |
+| Thirty-minute stability | **Continuity criteria passed.** Closed `stream-03` phase `stability_30min`: **28,052 features, seq 5965–34016**, **1800.068251 s host / 1800.051 s device span**, **438 health records**, zero boots, B1 resets, missing sequences, overruns or clipped samples. Uses the last valid burst-tapping baseline; fixture/fan condition was not confirmed by the absent maintainer. |
+
+The calibration guard rejects more than 25% unusable windows (for 468 seen, fewer than 351 accepted), or a no-signal baseline. Both physical tapping attempts retained far more than 351, so green is consistent with the current implemented criterion. Continuous disturbance can broaden a learned baseline instead of becoming a rejected outlier; these attempts do not establish contamination robustness. No thresholds/firmware were changed to manufacture a failure. B1 recalibration from an existing valid state works; retry from an invalid state is still a separate pending gate.
+
+The reset contrast resolves the earlier PIN-only report at the configuration level. The pinned [STM32CubeProgrammer 2.24.0 documentation](https://dev.st.com/stm32cube-docs/prog/2.24.0/en/docs/markup/CubeProg_Command_Lines.html) specifies **HWrst for UR**, with HWrst driving NRST; SWrst requests a Cortex system reset, while HotPlug attaches without a connection reset. The old `UR reset=HWrst -rst` yielded PIN only; the controlled `HOTPLUG reset=SWrst -rst` yielded an SFTRST bit. The generic CLI phrase “Software reset is performed” alone does not establish the selected electrical reset mode. The additional PIN bit is recorded as observed; its internal propagation was not electrically measured.
+
+For a future power-up capture, a proposed procedure is to hold RESET through USB insertion, wait for VCP/listener readiness, then release RESET. It may preserve POR/BOR alongside PIN while delaying firmware transmission until capture is ready. **Not performed or verified**; it requires the maintainer on site. No firmware field/delay was added to work around USB enumeration.
+
+### Host capture failures and corrected recording boundary
+
+`outputs/physical_acceptance_20261202_01/` preserves every attempt. The first observer stopped when it read a transient empty `control.json` during a non-atomic host update. This was a host orchestration defect; atomic replacement and defensive control-file reads corrected it. The separate `stream-02` recovery attempt stopped strictly on mixed stale/invalid UART bytes after reset; it was not silently repaired or merged into a passing capture. `stream-03` preserves a bounded one-second attach drain in its wire journal, accepts complete live telemetry, and preserves explicitly labelled reset/pre-boot boundaries. Interior invalid data after alignment stops strict acceptance. No incoming serial bytes were transmitted by these recorders; they are feature-only.
+
+The completed 30-minute interval is separately labelled in `stream-03`, not a concatenation of failed attempts or earlier physical actions. The watchdog reached **1800.004252 s with 28,051 frames** and requested closure; one further complete frame arrived during automatic shutdown, giving the full closed-record counts above. Both scopes are preserved in `stability-result.json` and `stability-closed-record.json`; no frame was deleted to make them match. The final event-journal SHA-256 is **`8a811792e5963054f39020018c1f2169d2b89de42817d795f48d7efc2902e683`**. Observer and watchdog exited 0, and the serial port was closed automatically.
+
+Predictions included **two anomaly episodes, 36 windows total**, with onsets **10:25:38.915614 UTC** (17 windows) and **10:25:52.776780 UTC** (19 windows), approximately **1.091 s / 1.219 s** by window duration. Both recovered. These are unlabelled acoustic warnings, not diagnosed faults or established false positives. There is no confirmed fan/fixture scene label for this unattended interval and no per-hour alert-rate extrapolation. Evidence includes unedited wire bytes, event/transport journals, control history, operator reports, reset logs, `recorder-failure.json`, `calibration-audit.json`, `acceptance-summary.json`, and the watchdog/closed-record results. Expected operator resets are outside the stability interval.
+
+### Timing correction and the 115200 constraint
+
+The previous 66 ms interpretation is corrected: it is the **one-off calibration-finalization path**, which performs the robust fit and sends an additional calibration summary; the **observed steady-path budget is 38 ms**. Original health at processed windows **64, 128, 192, 256, 320, 384 and 448** is 38 ms. The lifetime maximum first becomes **66 ms at 512**, the interval containing calibration completion at seq 499; 576 still reports the same historical maximum. **A cumulative maximum remaining 66 does not mean subsequent windows each take 66 ms.** This attribution follows the observed transition and the once-per-calibration code path; health is not a per-window trace and cannot independently count every peak or establish the exact post-finalization steady maximum.
+
+Exact compact feature lines in that capture are **370–381 bytes**, median **377**. At configured **115200 8N1**, their serialization estimate is **32.12–33.07 ms**, median **32.73 ms**, supporting **UART approximately 33 ms** within the 38 ms ordinary path. The extra calibration summary is 229 bytes, approximately 19.88 ms. These UART values come from byte counts and configured baud, not logic-analyzer measurement. Evidence: `timing-audit.json`; foreground duration excludes ISR cost and the later health transmission.
+
+**At 115200 baud, do not add feature fields.** Any expansion requires a separate bandwidth decision and acceptance. This is also recorded in TELEMETRY.md. No feature schema or firmware was expanded by the host fixes.
+
+### WAV interruption fix and copy-only spike repair
+
+After the M2 correction recorded above, the host writer uses buffered PCM output with an explicit flush and physical-size check after every complete frame, updates lengths at each checkpoint, and on finalization derives RIFF/data lengths from physical bytes rather than potentially interrupted Python counters. CLI SIGTERM and Ctrl-C unwind capture cleanup; the dashboard also receives the termination guard. A complete checkpoint survives an abrupt process exit; SIGKILL/power loss in the middle of a file operation cannot be guaranteed atomic. Error/incomplete pairing remains invalid for evaluation. The WAV can have a physically complete orphan audio window after interruption; `wav_sample_frames` is recorded separately and does not fabricate a paired feature.
+
+Executed:
+
+```sh
+.venv/bin/python tools/repair_wav.py \
+  --input outputs/spike_sram_20261202_01/capture/audio.wav \
+  --output outputs/wav_repair_20261202_01/spike-repaired.wav \
+  --report outputs/wav_repair_20261202_01/header-repair.json
+```
+
+Independent reader/pattern verification passed: **9128 full windows, 9,347,072 PCM24 samples, 28,041,216 payload bytes**, zero pattern mismatches, no partial window, payload bit-identical. Repaired file SHA-256 **`621bd138b359ad594d5fee3615a2ebf8dad1767875fe7eb9680ff806350a9648`**. Original WAV SHA-256 remains **`9579f3cb4562598f7e2eb6f4e2032b3f23770b9b4aeb39adb8a560a196d5e87d`**; original/header/session absence unchanged. The WAV reader duration is **585.766247 s** at declared 15957 Hz, distinct from synthetic device pacing. The journal's 9129th pair has no persisted PCM window; repair cannot recover it. **`valid_for_evaluation=false` remains unchanged.** Reports are in `outputs/wav_repair_20261202_01/`.
+
+Native CTest **12/12 PASS**, ASan/UBSan **12/12 PASS**, including **seven WAV interruption/recovery tests** and **five offline-smoothing tests**, plus the existing v2/safety/transport suites. Tests cover SIGTERM, SIGINT, abrupt checkpoint exit, payload/counter interruption, source-preserving repair and partial-sample refusal. The raw-dashboard worker additionally refuses to convert a SIGTERM-induced stop after a complete pair into a valid clean EOF; its regression is in the v2 suite. Exact build/CTest commands and logs are in `host-checks-final/`, with the final signal-worker regression rerun in `host-checks-termination/`; earlier intermediate checks are retained separately. These are host checks, not a new firmware build, raw microphone run or ABA acceptance.
+
+### One-second smoothing replay — analysis only
+
+[SMOOTHING_ANALYSIS.md](SMOOTHING_ANALYSIS.md) records the causal exact-one-second dB method and reusable `tools/analyze_smoothing.py`. All complete calibration replays use exactly 468 collection samples and the same robust-fit/0.5 dB floor/6-sigma rule. Initial results: original std **2.58 → 2.031 dB**, hypothetical entry offset **±15.48 → ±12.18 dB**; quiet B1 **2.06 → 0.667 dB**, **±12.36 → ±4.00 dB**; continuous tapping **4.66 → 0.712 dB**, **±27.96 → ±4.27 dB**; intermittent tapping **2.33 → 1.907 dB**, **±13.98 → ±11.44 dB**. The corrected immutable-input result is `smoothing-initial-02.json`.
+
+After recorder closure, the full stability phase was replayed separately in `smoothing-final-stability.json`: **28,052 raw values**, **28,037 smoothed values** after one-second warmup; descriptive sample std **2.809 → 1.975 dB**, corresponding offsets **±16.85 → ±11.85 dB** if that entire unlabelled interval were fitted. This is **not** a new calibration: the installed baseline stayed at the prior reported std **2.33 dB / ±13.98 dB**. All predicted states, including the two warnings, remain in the descriptive analysis. A smaller std does not certify a normal baseline; smoothed values overlap and response-time/sensitivity changes remain untested. **No firmware change or parameter adoption.**
+
+**Work stopped after these authorized checks. No commit, push, new flash or further device operation.** Physical acceptance remains incomplete for power-up BOR/POR and actual calibration-failure LEDs/retry. Fan controls and the first raw ABA remain separate future operations requiring their scoped approval.
+
+## December 2, 2026 — approved Stage B normal-v2 Flash deployment and initial boot
+
+The maintainer's latest **`核准階段 B`** superseded the preceding decline and authorized the exact [Stage B plan](V2_FLASH_PLAN.md#approval-b-exact-normal-v2-write-and-protection-restoration), including conditional scoped v1 recovery. **Normal v2 is now in Flash and running; only initial deployment/boot reception is verified.** No raw microphone image was loaded. No physical B1/LED/fixture action, power cycle, 30-minute run, fan controls or ABA was performed. No commit or push; branch remains `feat/board-mvp`, HEAD `677697a80c72c7d2b3d9010c604c73d02528507d`.
+
+### Executed programming and protection verification
+
+- Rehashed normal-v2 ELF **`421202f920be6f8a1c7cfe0ee480f024e1c1d074489e0100770d14aebddf4ed7`** and BIN **`bd7b4c4b54eadece53a948ddab9c01a7da836b62b77e45861220ac42927b587e`**; **24,080 load bytes**. Stage A backup and rollback fingerprints also matched. No rebuild or firmware source change occurred in this deployment.
+- Official **STM32CubeProgrammer 2.24.0** reidentified probe **`STLINK_SERIAL_REDACTED`**, **NUCLEO-C5A3ZG**, device **`0x45A`**, **Rev Z**, **3.29 V**, **1 MiB**. A fresh full under-reset pre-write Flash read matched current v1 SHA-256 **`7a592984433f12fa4d211d4c804f77abc677395c6a5ab61ca330a4205acd2c42`**; all 24 actual options matched Stage A before any write.
+- Executed only the approved **`WRPSGn1: 0xFFFFFFE0 → 0xFFFFFFE3`**, and verified that temporary value with every other option unchanged. Programmed the exact normal-v2 ELF with `-w ... -v`. CLI erase range was **`[0 2]`**, meaning pages **0–2 inclusive**; no mass/bank erase was used.
+- Official download verification passed. Full **1,048,576-byte** readback independently matched both ELF file-backed load segments: **23,984 bytes at `0x08000000`**, **96 bytes at `0x08005DB0`**. Every byte from **`0x08006000`** onward is identical to the fresh v1 backup, including page 3. The entire expected post-program image also matched after accounting for erased-page padding. Full v2 readback SHA-256: **`bc66cfbd2e23da40531953d3b04698802d240b341b97b4192f82bf29a692e4ec`**.
+- Immediately restored **`WRPSGn1=0xFFFFFFE0`**, displayed and compared **all 24 actual option fields**: zero differences from preflight, including `WRPSGn2`, HDP, RDP, BOOT_LOCK, BOOTADD and SWAP_BANK. All four preflight/unprotect/program/restore commands returned 0. Independent host checks repeated the readback comparisons. **No v1 rollback was required or executed; recovery programming remains untested.**
+
+Executed programming orchestrator (full command arrays, return codes and timestamps are saved in `execution.json`; its `finally` restoration path was prepared before the first target write):
+
+```sh
+.venv/bin/python outputs/v2_stage_b_20261202_01/execute_flash.py
+```
+
+### Reset/run and receive-only boot verification
+
+The serial port was selected from OS USB metadata by the same exact ST-LINK serial: **`/dev/cu.usbmodem21202`**, VID/PID **`0x0483/0x3754`**. Opened at **115200**, requested RTS/DTR inactive, sent **zero serial bytes**. Normal firmware remains feature-only; static ELF/BIN inspection and the observed v2 boot both identify the raw path as disabled. No WAV/raw-audio recording was created.
+
+1. `boot_check.py` opened the listener before the approved under-reset `-rst -run`. The CLI returned 0 and logged reset/run, but strict JSON recording stopped on a **pre-reset partial line** (`Extra data: line 1 column 4`). The failed `boot-capture/session.json`, zero-event journal, **10,854 pre-reset bytes**, **1020 post-reset bytes** and trailing bytes were retained. Pre-reset bytes include a large `0xFD` region and valid already-generated v2 features (for example seq 15494, uptime 994828 ms). These buffered bytes do not establish a fresh boot or a long continuous run. A CLI `halted` message is only a point-in-time report; post-disconnect execution was not measured by the Flash script.
+2. A second reset/run and bounded receive-only boot check, within the authorized Stage B verification, used `boot_check_aligned.py`. It retained **4155 pre-reset bytes** and an explicit **189-byte pre-boot prefix** separately, accepting only a schema-valid normal-v2 boot as the session start. No byte dropping or resynchronization occurred after that boot; strict schema and continuity checks were unchanged. One final partial byte at the intentional stop was retained as a boundary, not treated as a feature.
+3. Successful session **`boot-aligned-02/boot-capture/`** completed over **40.748240 s host time**: **615 feature events, seq 0–614**, **one boot**, **zero missing sequences**, **zero calibration resets**, **zero overruns** in all feature/health reports, **zero clipped samples**, and **nine health reports**. First/last feature uptime **568..39969 ms**, device span **39.401 s**. States: **500 calibrating**, **115 normal**. Automatic startup calibration saw **468 windows**, accepted **436**, rejected **32 outliers**, rejected zero clipped windows; **valid=true**, reason `none`, configured no-signal guard **-120 dBFS**. This is an uncontrolled startup baseline, not fixed-fan/B1 calibration acceptance.
+4. Reported maximum foreground-plus-UART time is **66 ms**, excluding ISR cost and the subsequent health transmission. It is close to/exceeds one nominal I2S window (~64.17 ms) for at least one observed iteration; the short record reports zero overruns but does not establish timing margin or long-run continuity. The 30-minute acceptance remains pending.
+5. Boot declares **v2 microphone**, sample-rate field **15957 Hz**, window **1024**, **`raw_capture=false`, `raw_bits=0`, `raw_audio_storage=false`, baud 115200**, spike false. `reset_flags=67108864` (**`0x04000000` = PIN/NRST**), using [pinned official DFP reset-bit definitions](https://github.com/STMicroelectronics/stm32c5xx-dfp/blob/a5f65bc64535cfa723e9d25f58d7ce23d0937aed/Include/stm32c5a3xx.h) and HAL2 2.1.0. The command's connection explicitly uses `reset=HWrst`, while its CLI log labels `-rst` as a software reset; **a software-only reset flag and power-cycle cause were not independently verified**. Do not promote this to full reset-cause acceptance or diagnose the discrepancy without a controlled test. No further reset was issued to force a preferred flag.
+
+Executed boot helpers (the first is deliberately retained as failed evidence):
+
+```sh
+.venv/bin/python outputs/v2_stage_b_20261202_01/boot_check.py
+.venv/bin/python outputs/v2_stage_b_20261202_01/boot_check_aligned.py
+```
+
+Evidence is local/ignored **`outputs/v2_stage_b_20261202_01/`**: latest authorization and preceding decline, raw CLI logs, before/after images, `execution.json`, `receipt.json`, both boot attempts and serial boundary bytes, `boot-measurements.json`. Initial deployment and feature reception passed; the failed first listener was not deleted or relabeled as passing.
+
+**Not executed / fresh scoped approval and maintainer operation required:** controlled physical power/reset-cause confirmation, B1-release settling and LED timing, deliberate failed-calibration/LED/retry behavior, fixed-fixture 30-minute continuity, fan-off/on twelve-band differences, any raw microphone image load and labeled ABA/WAV comparison. Native safety tests and this valid automatic calibration do not substitute for those physical acceptance steps. No further device access is left running by the host tools.
+
+## December 2, 2026 — approved Stage A device preflight completed
+
+Historical Stage A result, before the later Stage B above. The maintainer explicitly replied **`核准階段 A`** after reviewing [V2_FLASH_PLAN.md](V2_FLASH_PLAN.md). Executed only its reset/halt, exact-target identification, option reads, two full Flash reads and host-only rollback preparation. **No Flash/SRAM programming, erase, option-byte/WRP/HDP write, serial opening, run/resume, commit or push occurred within Stage A. Stage B had not yet been authorized at that point.**
+
+Verified with official **STM32CubeProgrammer 2.24.0**: probe **`STLINK_SERIAL_REDACTED`**, **NUCLEO-C5A3ZG**, device **`0x45A`**, **Rev Z**, **3.29 V**, **1 MiB Flash**. Connected **SWD under hardware reset**, explicitly halted the core, then read option bytes. Requested SWD 4000 kHz; the CLI reported actual 3300 kHz. Fresh measured values:
+
+| Field | Actual Stage A value | Stage B proposal only |
+| --- | --- | --- |
+| `WRPSGn1` | `0xFFFFFFE0` | Temporarily `0xFFFFFFE3`, then restore `0xFFFFFFE0` |
+| `WRPSGn2` | `0xFFFFFFFF` | Unchanged |
+| `HDP1_STRT` / `HDP1_END` | `0x0` / `0xB` | Unchanged |
+| `HDP2_STRT` / `HDP2_END` | `0x1` / `0x0` | Unchanged |
+| `RDP_level` | `0xED` (Level 0) | Unchanged |
+| `BOOT_LOCK` / `BOOTADD` | `0xB4` / `0x80000` | Unchanged |
+| `SWAP_BANK` | `0x0` | Unchanged |
+
+Preflight and both backup connections yielded **24 identical actual option fields**, with no changes. The historical 26-entry parser also counted log metadata `Bank` and `Address`; the present comparison excludes those labels while preserving every actual field and all original logs. The protection values happen to match the historical snapshot, but were independently measured this time. The proposed `WRPSGn1 | 0x3` is based on these reads, not a universal setting; see the pinned [RM0522 Rev 1 table 29 reference in the plan](V2_FLASH_PLAN.md#approval-a-device-preflight-and-backup-only).
+
+Both full under-reset reads returned **1,048,576 bytes**, **byte-identical** to each other and to the preserved current-v1 snapshot. Full SHA-256: **`7a592984433f12fa4d211d4c804f77abc677395c6a5ab61ca330a4205acd2c42`**. Vectors are plausible: SP **`0x200055D0`**, reset **`0x08000A61`**. This establishes stored v1 identity and full-byte visibility; it is not a new runtime/serial observation. Backups are retained as host read-only files.
+
+Prepared host-only rollback file **`outputs/v2_stage_a_20261202_01/v1-rollback-pages-0-2.bin`**, **24,576 bytes**, SHA-256 **`3664c82bbd77aff2c9859d26ac9c5ac8771d16e2ba7109bbfc778a37ea5a0c77`**. It exactly matches the first `0x6000` bytes of both fresh full reads and the preserved v1 backup. **Rollback programming remains untested.** Normal-v2 ELF/BIN were rehashed before/after these reads and still match the frozen identities below: ELF **`421202f920be6f8a1c7cfe0ee480f024e1c1d074489e0100770d14aebddf4ed7`**, BIN **`bd7b4c4b54eadece53a948ddab9c01a7da836b62b77e45861220ac42927b587e`**, 24,080 load bytes ending at `0x08005E10` exclusive.
+
+Executed device command structure (the exact expanded backup commands and return codes are recorded in `readbacks/backup-commands.json`):
+
+```sh
+.tools/STM32CubeProgrammer/STM32CubeProgrammer.app/Contents/Resources/bin/STM32_Programmer_CLI \
+  -c port=SWD sn="$STLINK_SERIAL" mode=UR reset=HWrst freq=4000 \
+  -log outputs/v2_stage_a_20261202_01/preflight-authorized.log -halt -ob displ -score
+.venv/bin/python outputs/v2_stage_a_20261202_01/read_backups.py
+```
+
+The read script invokes the same exact-target under-reset connection twice, each with `-halt -ob displ -u 0x08000000 0x100000 ASCII_RELATIVE_OUTPUT -score`. All successful commands returned 0; raw read logs contain `Data read successfully` and **`Core is halted`**. No run/resume was sent; that is the last programmer-observed status, not an observation of post-disconnect execution.
+
+Two setup failures were retained: the first sandbox invocation could not see the probe; its approved outside-sandbox retry succeeded. An absolute output path containing Chinese characters was rejected by the CLI before connection, so it produced no backup; the revised ASCII relative-path script succeeded. Do not discard these failures or reuse non-ASCII CLI file arguments.
+
+Evidence: ignored **`outputs/v2_stage_a_20261202_01/`** contains authorization, unedited preflight/backup logs, both full backups, actual options and three-snapshot comparison, host rollback image, `receipt.json` and **`stage-b-proposal.json`**. The latter prepares commands only; none of its WRP/program/reset-run commands has executed. The precise next proposal is **normal-v2 pages 0–2**, **`WRPSGn1: 0xFFFFFFE0 → 0xFFFFFFE3 → 0xFFFFFFE0`**, full readback/ELF verification, unchanged bytes from **`0x08006000`**, restoration of every saved option field, then specifically approved reset/run and receive-only v2 boot verification; scoped v1 rollback is available for inclusion in that approval. WRP grouping also unlocks page 3 temporarily, but page 3 is not in the erase/write set. Physical LED/B1, calibration retry, stability, fan controls and ABA remain **not executed**.
+
+## December 2, 2026 — verified spike handoff, corrected analysis and v2 builds
+
+**Offline handoff disposition (before the later approved Stage A above):** synthetic transport capability is established on the preserved prefix, but the spike did not close cleanly: **`valid_for_evaluation=false`**. Per maintainer decision, **do not repeat the spike; retain PCM24 at 921600 baud**. v1 return was completed separately by Claude after the maintainer physically replugged USB. The three source fixes were cross-compiled into the v2 images below. **That offline follow-up contacted no device:** no serial opening, probe connection, reset, Flash/SRAM/protection write, commit or push. Branch remained `feat/board-mvp`, HEAD `677697a80c72c7d2b3d9010c604c73d02528507d`; existing unrelated worktree changes were preserved.
+
+### Recorded facts independently checked from existing local files
+
+- Frozen spike ELF `build/v2-spike-ram/openfault.elf` still hashes to **`40ab30c80d7f428ad8bc311165d852d047e1308320e66d5402bd37ef9b9522e7`**. The SRAM receipt records verified SRAM loading and no Flash write. Rehashing its 1 MiB installed-v1 backup gives **`7a592984433f12fa4d211d4c804f77abc677395c6a5ab61ca330a4205acd2c42`**, matching the December 1 post-flash record. This is a historical readback check, not a fresh device read.
+- `outputs/spike_sram_20261202_01/execution.json` remains at `capturing_605_seconds`, with staging return code 0 and error null. The capture directory has **no `session.json`**; `capture.log` is empty. Last persisted feature has host elapsed **603.646769 s**, versus the requested 605 s capture. **Termination cause is unknown.** Termination of the recorder with the Codex session is the maintainer's hypothesis, not an established cause. The last persisted timestamp is not proof of the exact process termination time.
+- `capture/events.jsonl` contains one raw-v2 synthetic boot, **9129 feature rows, seq 0–9128**, one successful calibration summary, no sequence gap, reset or error event; all reported overruns are zero. The recorder checks raw frame CRC/format/pattern and audio/feature pairing before progressing; the journal supports **9129 recorder-validated pairs before interruption**. No CRC/framing error was recorded before that point. Original wire headers/CRCs were not retained, so independent CRC replay and final zero error counters cannot be reconstructed from the journal/WAV. Do not fabricate them in a replacement session file.
+- Feature uptime is **44..593363 ms**, a **593.319 s** device span. All **9128** adjacent intervals are accounted for: **9125 × 65 ms**, **one 64 ms** initial interval, then one **73/57 ms** pair at seq 498→499→500. The latter totals 130 ms, with phase recovering from +7 ms to -1 ms; final phase is -1 ms, with no accumulated lag. The handoff's 65/57/73 list omitted the initial 64 ms interval; this is an evidence correction, not another capture.
+- Calibration accepted **468/468**, rejecting zero clipped/outlier windows; `valid=true`. Mean device interval is **64.999890447 ms**. First-to-last host feature exposure is **593.223222 s**, distinct from total host elapsed: the raw boot was first journaled at **10.423144 s** after startup. The recorder's timed 605 s interval starts at raw boot, not listener creation.
+- **Persistence limit discovered during this audit:** physical WAV payload has **28,041,216 bytes = 9128 complete PCM24 windows**, all matching the deterministic sample pattern, with no trailing partial window. Its stale data-length field declares only **3072 bytes**. Thus the journal's 9129 validated pairs are not 9129 recoverable on-disk PCM windows; one final window is absent from persisted audio. Buffer loss on abrupt termination is consistent with this observation, but was not instrumented. Original files and header were left unchanged.
+- `outputs/v1_return_check_20261202/` is complete: **10.005060 s**, **156 v1 microphone features**, seq **102–257**, zero gaps and three health records, each **`overruns=0`, `process_ms_max=16`**. The maintainer reports physically unplugging/replugging USB, then **Claude** ran `monitor.py` receive-only for 10 s, with no device programming. Actor/physical-action attribution comes from this handoff; the recorded counts/health were independently recomputed. No new device operation was performed by Codex in this follow-up. This reception completes the final return-to-v1 step of the previously approved SRAM workflow; it is not a rollback-flashing test or a captured v1 boot-header test.
+
+### Corrected criterion and post-hoc result
+
+The old **64.2 ms synthetic cadence / 9427-frame target was an incorrect criterion proposed by Claude**, not a firmware implementation defect. `main.c` uses `HAL_Delay(64-elapsed)` on the synthetic path. The pinned official HAL2 source (`stm32c5xx_drivers/hal/stm32c5xx_hal.c`, commit `9cc83edc954b163ab86bf7e2f16a5356c2d38680`, `HAL_Delay`) adds one tick to guarantee its delay; the measured synthetic path is 65 ms. See [the official source](https://github.com/STMicroelectronics/stm32c5xx-drivers/blob/9cc83edc954b163ab86bf7e2f16a5356c2d38680/hal/stm32c5xx_hal.c).
+
+The corrected [checker](../tools/check_spike.py) and [raw-capture contract](RAW_CAPTURE.md#corrected-spike-acceptance--december-2-2026) require stable **65 ms**, allowing isolated timestamp excursions that recover on the next pair, with no cumulative lag. Frame count uses **device span / 65 ms + one endpoint frame**, with one-frame rounding tolerance. The explicit engineering interpretation is ±1 ms phase for tick quantization, and larger isolated excursions must return to it on the following pair. This is a **post-hoc rule correction**, not a pre-registered performance result. Real microphone raw capture instead follows I2S (`1024/15957`, approximately **64.17 ms**) and independently requires **overrun=0**, integrity and WAV/MCU consistency.
+
+Executed, offline only (expected exit **2**):
+
+```sh
+.venv/bin/python tools/check_spike.py \
+  --session outputs/spike_sram_20261202_01/capture --post-hoc \
+  --metadata outputs/spike_sram_20261202_01/metadata.json \
+  --elf build/v2-spike-ram/openfault.elf \
+  --expected-elf-sha256 40ab30c80d7f428ad8bc311165d852d047e1308320e66d5402bd37ef9b9522e7 \
+  --out outputs/v2_handoff_20261202_01/spike-post-hoc-02.json
+```
+
+**Post-hoc result:** `cadence_passed=true`; device-span expected count **9129**, observed journal pairs **9129**. **Overall `passed=false`, `valid_for_evaluation=false`**: incomplete closure, missing final integrity counters and <600 s measured host exposure. **Counterfactual:** had the original nominal 605 s post-boot run continued at this cadence, with zero integrity/overrun errors and clean final file/metadata closure, it would meet the revised transport gate. Merely writing final metadata for the existing 593.223 s prefix would still fail the duration gate and would not recover the missing PCM window. The unrecorded remainder is not treated as measured data. No rerun is planned.
+
+Evidence: `outputs/v2_handoff_20261202_01/spike-post-hoc-02.json` includes original input SHA-256 values and the persistence/CRC limits; `v1-return-audit.json` includes recomputed v1 counts/health and backup identity. All original capture and return-check files remain unchanged. These local outputs are ignored and are not published datasets.
+
+### Newly executed v2 cross-builds and software checks
+
+Built from the current source containing calibration-failure retry, clipped-window warning evidence and the `no_signal` guard, into **new directories**, leaving the frozen spike and v1 images unchanged:
+
+```sh
+.venv/bin/python tools/build_stm32.py --build build/v2-20261202-mic-flash --microphone --fresh
+.venv/bin/python tools/build_stm32.py --build build/v2-20261202-raw-mic-flash --microphone --raw-capture --fresh
+.venv/bin/python tools/build_stm32.py --build build/v2-20261202-raw-mic-ram --microphone --raw-capture --ram --fresh
+.venv/bin/cmake --build build/host-v2
+.venv/bin/ctest --test-dir build/host-v2 --output-on-failure -V
+.venv/bin/cmake --build build/sanitize-v2
+.venv/bin/ctest --test-dir build/sanitize-v2 --output-on-failure -V
+```
+
+All three cross-builds **PASS**. Tools verified locally: **Arm GCC 14.3.1 / 14.3.Rel1, CMake 4.1.2, Ninja 1.13.0, Python 3.12.8, Apple Clang 21.0.0**; SDK **STM32CubeC5 2.1.0** and all three dependency revisions match the enforced CMake pins. Native CTest **10/10 PASS**, ASan/UBSan CTest **10/10 PASS**, including the three detector-safety cases and **seven** revised spike-check cases. The sanitizer flags were checked in its cache. No physical acceptance is implied by these software checks.
+
+Cross-link logs retain the `nosys.specs` warnings for unimplemented `_close`, `_lseek`, `_read` and `_write`; these were not hidden or called warning-free builds. Application telemetry uses direct HAL UART transmission rather than those OS/file I/O stubs. Their presence does not constitute a physical runtime check.
+
+| Image directory under `build/` | ELF SHA-256 | ELF file bytes | BIN / load bytes | text / data / bss bytes |
+| --- | --- | ---: | ---: | --- |
+| `v2-20261202-mic-flash` | `421202f920be6f8a1c7cfe0ee480f024e1c1d074489e0100770d14aebddf4ed7` | 1,395,752 | 24,080 | 23,984 / 96 / 34,880 |
+| `v2-20261202-raw-mic-flash` | `a0fd9b3092ba06442f6fee90fc954e24278f0973eb1efdeb292eb893714afc4a` | 1,407,460 | 24,752 | 24,656 / 96 / 37,976 |
+| `v2-20261202-raw-mic-ram` | `cc175e4083a421ba60f87d5091b642b74404e2b723afd406a45b34ede24f45b9` | 1,407,460 | 24,752 | 24,656 / 96 / 37,976 |
+
+`arm-none-eabi-nm` and BIN inspection confirm **no raw transmit symbols or `OFR2` signature in the normal image**, while both raw microphone candidates contain them and no synthetic spike function. The offline SRAM parser accepts the raw microphone SRAM ELF (two file-backed segments, SP `0x200194B8`, PC `0x20000DD5`); it made no probe connection. File-backed normal Flash range ends at **`0x08005E10` exclusive**, requiring only pages **0–2**. The raw Flash candidate reaches page 3 and is not interchangeable with the normal-image plan.
+
+Build commands/logs, source hashes, tool versions, symbol/size logs, BIN hashes and load segments are in ignored `outputs/v2_handoff_20261202_01/`. [V2_FLASH_PLAN.md](V2_FLASH_PLAN.md) contains the concrete fingerprints, fresh under-reset backup/protection preflight, necessary-page write/readback/protection restoration and current-v1 rollback method. **Current WRP/HDP has not been re-read.** The old December 1 WRP constants must not be reused as universal settings.
+
+**Not executed / approval and maintainer operation required:** device preflight, normal-v2 Flash deployment, reset-cause observation, B1 settling/calibration/LD3 and failed-calibration retry, 30-minute stability, fan-off/on twelve-band differences, experimental microphone load and the first labeled PCM24 ABA/WAV comparison. Planned order is normal-v2 deployment/acceptance, fan controls, then a separately approved raw microphone ABA. There is no authorized device operation pending execution in this turn.
+
+## December 2, 2026 — maintainer follow-up and frozen-image approval history
+
+The maintainer authorized a **specific** SRAM-only sequence using ELF SHA-256 `2d5b24a65fa0449e77aad6f93626da6461bc758273b3d357d88377c387985309`: reset/halt, back up current Flash, write/read-back/run only SRAM, record 921600 for about 605 s, then reset to installed v1 and confirm reception. Flash, option-byte, WRP and HDP writes were expressly prohibited.
+
+The pre-execution hash check instead found `40ab30c80d7f428ad8bc311165d852d047e1308320e66d5402bd37ef9b9522e7`, the existing image built after the exact int64 DC-sum correction. **All device operations were held and matching replacement approval requested.** No reset/halt, backup, SRAM write/run, return reset or raw capture was executed under the mismatched approval. The maintainer later approved the exact current `40ab30...` digest for the same scope; its separate execution record is under `outputs/spike_sram_20261202_01/` and is reported independently. The frozen ELF was not rebuilt during source follow-up; repeated SHA-256 reads remained identical. The earlier cross-build/memory table below describes that frozen candidate, not the newly revised source.
+
+Authorized independent source changes:
+
+- Calibration rejection no longer halts firmware or host recording. A failed attempt emits one invalid summary, keeps acquisition/features running, alternates red/blue with green off, and accepts B1-release retry. Native `calibration_failure_retry` exercises continued updates and successful reset/retry. Physical LED/B1 behavior is untested.
+- High-score clipped windows now count toward entry evidence; clipping remains in telemetry and cannot cause recovery. Native `clipped_anomaly_entry` covers entry with clipped windows and recovery only after valid evidence.
+- Calibration below -120 dBFS fails with reason `no_signal`. The value is a conservative engineering margin below the official ICS-43434 low-power typical noise specification, with A-weight/reference limitations documented in [ACOUSTIC_MVP.md](ACOUSTIC_MVP.md#source-follow-up-no-signal-calibration-guard). Native `no_signal_guard` covers zero/reporting-floor input, below/boundary guard and retry. It does not claim a measured noise floor.
+
+**Historical criterion, superseded by the handoff correction above:** the initial spike script required 9427 frames ±1%, 64.2 ms mean cadence ±1%, individual 63–66 ms intervals and 600–611.05 s exposure. The synthetic cadence/frame target was incorrect (Claude's proposed criterion), not an implementation error. The current script uses 65 ms and device-time volume. The frozen header has no timestamp; pairing uses feature uptime. Synthetic spike contains **no I2S ISR load**; real microphone raw sessions independently require overrun=0.
+
+Native follow-up evidence lives in `outputs/source_followup_20261202_01/`: native and ASan/UBSan CTest logs, command records and the frozen-image hash/source snapshot. No new target images were built for the three source fixes, and no follow-up hardware acceptance is claimed. Executed `.venv/bin/cmake --build build/host-v2`, `.venv/bin/cmake --build build/sanitize-v2`, and `.venv/bin/ctest --test-dir build/{host-v2,sanitize-v2} --output-on-failure -V` as separate commands: **native 10/10 PASS and ASan/UBSan 10/10 PASS**, including three separate C safety cases, 19 legacy Python cases, 21 v2 host cases and four spike-acceptance cases. Tools remain Clang 21.0.0, Python 3.12.8 and CMake 4.1.2.
+
+## December 2, 2026 — acoustic v2 software preparation (hardware gates pending)
+
+Historical preparation snapshot, before the later approved SRAM execution and handoff above. Initial check: branch `feat/board-mvp`, HEAD `677697a80c72c7d2b3d9010c604c73d02528507d`, clean worktree. This preparation increment changed local source only; no target image load, reset or protection change occurred during that increment. Results below retain its original scope; consult the newest section for current disposition.
+
+### Historical data: independently recomputed offline
+
+Executed:
+
+```sh
+.venv/bin/python tools/audit_baseline.py \
+  --input outputs/mic_fan_baseline_01/events.jsonl --out outputs/baseline_audit_v2_02
+```
+
+Evidence: `outputs/baseline_audit_v2_02/audit.json` and `replay/session.json`. Input SHA-256: `fb4f37e2827d2f8267718af09ec31f5dc2c76be239a16b5fee5f5d56c7c26a25`. The audit validates and replays all **9311 features, 150 controls, six boots and one B1 reset**, with zero missing sequences. The post-B1 data contain 6479 windows (32 calibrating, 6044 normal, 403 anomaly).
+
+| Offline recomputation from truncated v1 RMS | Result |
+| --- | --- |
+| Calibration mean / sample standard deviation | 0.0021875 / 0.0027990494 FS |
+| Linear-score denominator | max(std, 0.005) = 0.005 FS |
+| Approximate upward trigger | mean + 6×0.005 = 0.0321875 FS |
+| Trigger ratio / level increase | 14.7143×; 20 log10(0.0321875/0.0021875) = +23.3548 dB |
+| Calibration histogram (`rms_milli`: windows) | 1:21, 2:3, 3:2, 4:4, 5:1, 16:1 |
+| Normal windows at least 5× reconstructed mean | 2727 / 6044 |
+| Smallest observed anomaly `rms_milli` | 32 |
+| Final 160 windows | All normal; RMS 4–64/1000; median 14/1000 |
+| Final median above reconstructed baseline | 20 log10(0.014/0.0021875) = +16.1236 dB |
+| Final `rms_milli` ≥32 / longest run | 9 / 1 |
+| Final stored score ≥6 / longest run | 8 / 1 |
+| Maximum downward score, at zero RMS | mean/0.005 = 0.4375; cannot reach 6 |
+
+**Discrepancy with the initial handoff:** it reported 18/32 calibration windows at 1, final median approximately 13 and six final windows ≥32. The complete current file instead gives **21, 14 and 9**. No original data were changed. Earlier approximately +15 dB wording is replaced by this full-file +16.12 dB reconstruction. The physical “LD1 recovery” observation has no instrumented action boundary; the final 160-window slice is a stated analysis convention.
+
+These values use integers truncated by v1 firmware, not original samples or exact MCU baseline floats. A stored value of 32 cannot establish the exact original RMS threshold crossing. The score fields show only isolated high-score windows, consistent with the three-window entry rule. LD1 means below the old state rule, not a return to the calibrated acoustic condition. V2's gain-free dBFS is not directly comparable with v1's gain-8 amplitude without accounting for preprocessing.
+
+### Executed native and target checks
+
+Tool versions: Apple Clang **21.0.0** (`clang-2100.4.1.1`), Python **3.12.8**, CMake **4.1.2**, Ninja **1.13.0.git.kitware.jobserver-pipe-1**, Arm GNU **14.3.Rel1 / GCC 14.3.1**, pySerial **3.5**. The local pinned CubeC5 **2.1.0** checkout and its three dependency revisions were verified by CMake. New RCC/UART names were checked in the actual pinned headers/source and [RM0522 Rev 1](https://www.st.com/resource/en/reference_manual/rm0522-stm32c5-series-armbased-32bit-mcus-stmicroelectronics.pdf#page=253); details are in [ACOUSTIC_MVP.md](ACOUSTIC_MVP.md).
+
+```sh
+.venv/bin/cmake -S . -B build/host-v2 -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_MAKE_PROGRAM="$PWD/.venv/bin/ninja"
+.venv/bin/cmake --build build/host-v2
+.venv/bin/ctest --test-dir build/host-v2 --output-on-failure -V
+.venv/bin/cmake -S . -B build/sanitize-v2 -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_MAKE_PROGRAM="$PWD/.venv/bin/ninja" \
+  '-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer'
+.venv/bin/cmake --build build/sanitize-v2
+.venv/bin/ctest --test-dir build/sanitize-v2 --output-on-failure -V
+.venv/bin/python tools/build_stm32.py --build build/v2-synthetic
+.venv/bin/python tools/build_stm32.py --build build/v2-mic --microphone
+.venv/bin/python tools/build_stm32.py --build build/v2-mic-ram --microphone --ram
+.venv/bin/python tools/build_stm32.py --build build/v2-raw --microphone --raw-capture
+.venv/bin/python tools/build_stm32.py --build build/v2-spike --raw-capture --raw-spike
+.venv/bin/python tools/build_stm32.py --build build/v2-spike-ram --raw-capture --raw-spike --ram
+```
+
+- Native CTest **PASS 6/6**, including **19 existing host integration tests and 19 v2 tests**. ASan/UBSan also **PASS 6/6**, including the same integration cases with instrumented C binaries. Coverage includes low-level 24-bit sign/alignment, quiet dB precision, FFT/band normalization, robust clipping/transient exclusion, contaminated calibration failure, upward/downward score and recovery hysteresis, strict schemas, C/Python CRC agreement, corruption/gap rejection, PCM24/PCM16 WAV comparison, one-clock markers, raw-journal replay, explicit event review and the retained linear rule. This is constructed input, not measured acoustic performance.
+- The DC mean now accumulates exact signed samples in int64 before normalization. A native regression resolves half-LSB AC above a large DC offset (~-144.49 dBFS), preventing float accumulation drift from being mistaken for quiet energy. This remains a numerical test, not a measured mic-noise floor.
+- A persistent **synthetic-only** 650-window raw/WAV comparison passed with maximum RMS/band error about 0.00497 dB: `outputs/software_v2_01/synthetic_capture/` and `synthetic_comparison/comparison.json`. It is not an acoustic/serial/ABA session.
+- All three existing STM32 targets and three experimental variants produce ELF/BIN/MAP. Evidence: `outputs/software_v2_01/commands.json`, per-command logs, `final-commands.json`, `*-final.log`, `images.json`, `*-size.txt`, `*-symbols.txt`, and the source hash snapshot. The source worktree is not a new committed firmware release; preserve its snapshot with candidate ELFs.
+- Normal synthetic/microphone Flash/microphone SRAM symbol tables contain no `of_raw_audio`, `of_raw_json` or spike sample function; their BIN files contain no `OFR2` signature. Experimental images do contain the framed path. No audio path is linked into normal firmware. This static check does not replace a physical port inspection after deployment.
+- The persistent synthetic-only WAV comparison in `outputs/software_v2_01/synthetic_comparison_final/comparison.json` passed for 650 windows, with maximum RMS/band error 0.004970 dB, one-bin frequency agreement and exact PCM24 clipping counts. It is not real VCP or microphone evidence.
+- The SRAM image parser accepted `build/v2-spike-ram/openfault.elf` (two load segments; SP `0x20016498`, PC `0x20000d15`) and refused the Flash-linked spike ELF. **No probe connection or SRAM write** was performed by that parser check.
+- Existing newlib nosys `_read/_write/_close/_lseek` linker warnings remain. Application telemetry uses HAL UART, not those stubs; warnings are not treated as hardware validation.
+
+| Target | Text | Initialized data | BSS including reserved stack/heap | Code allocation | RAM allocation |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Synthetic normal | 22,272 | 96 | 22,560 | 22,368 | 22,656 |
+| Microphone normal Flash | 23,664 | 96 | 34,880 | 23,760 | 34,976 |
+| Microphone normal SRAM | 23,664 | 96 | 34,880 | 23,760 | 34,976 |
+| Microphone raw candidate | 24,344 | 96 | 37,976 | 24,440 | 38,072 |
+| Synthetic raw spike Flash / SRAM | 22,912 | 96 | 25,656 | 23,008 | 25,752 |
+
+All sizes are **bytes and linker allocations**, including 4 KiB reserved stack and 512-byte heap, not runtime high-water or timing measurements. Four int32 microphone buffers cost 16,384 bytes, FFT workspace 8,192 bytes, and calibration arrays 4,096 bytes. The normal microphone RAM increase versus historical 21,968 bytes is 13,008 bytes. SRAM images reserve a 64 KiB code region and 192 KiB data region. Linker maps are under each corresponding `build/v2-*/openfault.map`.
+
+### Executed USB reception and local dashboard checks
+
+The maintainer requested a connection check. Read-only USB enumeration and `pyocd list` found STLINK-V3 and the explicit port `/dev/cu.usbmodem21202`. No debugger attach/reset or write was used. A three-second **existing-v1** listener recorded **46 features**, zero sequence gaps and a health event reporting zero overruns, configured 15957 Hz and maximum foreground-plus-UART time 17 ms. Evidence: `outputs/connection_check_20261202/`.
+
+```sh
+.venv/bin/python tools/monitor.py --port /dev/cu.usbmodem21202 --source microphone \
+  --session-id connection_check_20261202 --seconds 3 --out outputs/connection_check_20261202
+python3 -m venv build/clean-venv
+build/clean-venv/bin/python tools/live.py \
+  --input outputs/connection_check_20261202/events.jsonl --source microphone \
+  --out outputs/live_replay_clean_02 --speed 30 --http-port 8765
+.venv/bin/python tests/smoke_usb.py --port /dev/cu.usbmodem21202 --out outputs/live_usb_http_02
+```
+
+- Clean venv replay starts without installed third-party packages; its API reports all **46** replayed features and zero gaps. Evidence: `outputs/live_replay_clean_02/session.json`.
+- Eight-second live USB/HTTP smoke check: **123 features**, zero missing sequences, zero overruns/clips, zero observed boot/B1 events. The HTML, JS and CSS returned HTTP 200. Token-authenticated marker start/end requests were stored in the same journal. Evidence: `outputs/live_usb_http_02/http-smoke.json`, `events.jsonl`, `session.json`. Markers are named `software_api_check`, expressly **not physical experiment labels**; fixture metadata were not collected. Initial/final serial boundary bytes (2486 / 32) are reported separately; the interior validated sequence has no gap. This is not a lossless capture from MCU boot.
+- **Later continuity check FAIL:** `outputs/live_usb_http_03/` contains 131 features but a single 473,646-window sequence gap. `continuity-review.json` preserves the before/after records: the first seven old records arrived as a burst within ~0.14 ms; the gap's device uptime advance was 30,394,244 ms while host arrival advanced only 51.233 ms. The following 124 records were contiguous. **Inference:** stale VCP/OS buffering on reopening after the port was closed is more consistent with this pattern than 473,646 samples being lost during the eight-second observation; this cause is not independently proven. No reset, write or protection action occurred. The original `http-smoke.json` has `complete=true` because it reached its endpoint; that flag was not a lossless acceptance check. It is expressly superseded as a pass by `continuity-review.json` status `FAIL_CONTINUITY`. The smoke tool now requires zero gaps/overruns for `passed=true`; the model separately exposes `capture_healthy`, and the view warns/breaks its plots at gaps. This failure is retained, not trimmed into a passing session.
+- Experimental serial startup now retains all pre-boot bytes separately in `startup_prefix.bin` with counts/hash in `startup.json`, and waits for a CRC-valid v2 raw boot at JSON sequence 0. The timed raw interval begins at that boot, with strict no-resynchronization framing afterward. Constructed tests cover an old-JSON prefix followed by raw boot/audio/features. This is software preparation; it has not yet been exercised on a real raw VCP session.
+- JavaScript syntax compiled successfully using the available Node REPL `vm.Script`. The shell has no `node` binary. This is syntax checking, not execution in a browser.
+- **Browser visual/hotkey QA NOT EXECUTED:** the in-app browser reported “The browser access host is unavailable.” HTTP/API success is not a claim that plotted appearance or physical keyboard interaction was visually accepted.
+- Initial sandbox attempts failed for SDK DNS, USB serial configuration and loopback binding; authorized retries succeeded. The failed first smoke/replay output folders were retained and are not counted as passes. One early native CMake attempt used a relative Ninja path and failed; the absolute path above succeeded. A later direct cross-build invocation omitted the Arm bin PATH and failed at the objcopy post-step; the log is retained as `outputs/software_v2_01/build_synthetic-env-failure.log`. Rebuilding with `tools/build_stm32.py`, which supplies PATH, succeeded for every candidate. No failed attempt is presented as a completed measurement.
+
+### Design choices and still-unexecuted gates
+
+**Design choices:** 24-bit unamplified features; -160 dBFS reporting floor; 12 bands from 60–7500 Hz; 32 settling + 468 collection windows; median/MAD outlier rejection with a 1.5 dB floor; fail if >25% rejected; configurable std floor 0.5 dB, entry 6/3 windows and recovery 3/8 windows. Bands do not affect state. PCM24 at 921600 is only a transport candidate. These values are not fitted sensitivity/accuracy results.
+
+**Estimates:** theoretical payload/baud budgets and the possible higher-rate microphone cost are documented in [RAW_CAPTURE.md](RAW_CAPTURE.md) and [ACOUSTIC_MVP.md](ACOUSTIC_MVP.md). No higher-performance/rate mode was enabled.
+
+**Not executed:** any v2 image load/flash, WRP change, reset-cause experiment, physical LD3/B1 acceptance, measured v2 processing/ISR/stack timing, ≥600 s high-baud VCP spike, fan-off/on band separation, 30-minute fixed-fixture stability, or a real labeled raw ABA. Known-tone coupling/alignment remains unresolved from the historical trial. The [protocol/checklist](EXPERIMENT_PROTOCOL.md) and private metadata templates are ready; all physical-session table entries remain pending. The retained old six pre-B1 boots remain unexplained.
+
+Historical proposal, subsequently approved and executed as reported at the top: reset/halt, installed-Flash backup and SRAM-only staging/readback/execution of `40ab30c80d7f428ad8bc311165d852d047e1308320e66d5402bd37ef9b9522e7`, then capture and v1 return. The capture was interrupted; Claude later verified v1 reception after the maintainer's physical replug. No repeat is proposed. The runner's historically named `factory_flash.bin` contains installed v1, not a new factory image.
+
+## December 1, 2026 — first acoustic MVP bench loop accepted
+
+The owner confirmed normal fan operation from an independent supply, B1 calibration with **LD1**, a change to **LD2** when airflow directly hit the microphone, and recovery to **LD1** after returning the microphone to its original roughly 20 cm position outside direct airflow **without pressing B1**. This demonstrated the first warning/recovery loop. **Scope correction (December 1 offline audit): LD1 recovery only means the old score was below its decision rule. It does not establish a return to the calibrated acoustic state.** The full recording's last 160 windows have median RMS 14/1000, about +16.12 dB above the truncated calibration mean (the earlier approximately +15 dB description was an estimate). The approximate upward threshold is +23.35 dB; see the audit below. It is not a mechanical-fault diagnosis, a vibration-sensor result or a measured accuracy claim.
+
+- Evidence is retained in `outputs/mic_fan_baseline_01/` (`events.jsonl`, fixture notes and measurement summary). The initial capture includes **six boot events before the accepted B1 calibration**; their cause is unconfirmed. No boot, error or additional calibration event occurred in the accepted post-B1 prefix. Earlier data were retained rather than merged into an uninterrupted baseline claim.
+- Acceptance prefix: sequence **26–4727**, uptime **2235–303902 ms**, **4702 windows over 301.667 s** after the recorded B1 reset. It includes exactly **32 calibration windows**, 4270 normal and 400 anomaly windows, **zero missing sequences** and **zero reported overruns**. Maximum reported foreground-plus-UART time was **17 ms**. This prefix includes both the owner's variation and recovery observations; full timed capture results are recorded separately when available.
+- The full **600 s** session subsequently completed: **9311 feature records**, 150 control records, six boot events and one B1 calibration reset, with **zero missing sequences** and no recorded error. After B1, **6479 windows over 415.698 s** contained 32 calibration, 6044 normal and 403 anomaly windows, with no further boot/calibration/error events and zero reported overruns. The last **160 windows** were all normal with no clipped samples. The owner was asked about the six earlier boots and answered **unsure**; their cause remains open rather than being labeled manual or spontaneous.
+- Replayed all saved events through the unchanged strict recorder into `outputs/fan_event_replay_20261201_01`: **PASS**, identical 9311 feature count, six boots, one B1 reset and zero missing sequences. The final microphone build reported `ninja: no work to do`, confirming the tested ELF is current for these unchanged firmware sources. Source/ELF hashes are retained in `outputs/flash_20261201_01/source-snapshot.json`.
+- Across the post-B1 variation prefix, RMS ranged **1–521/1000**, with **880 clipped samples in 53 windows**. These are mixed normal/airflow/handling conditions, not a stable normal dataset. Individual physical actions have owner-reported rather than independently instrumented boundaries. Recent data still contain occasional threshold excursions; no false-alert rate or long-term stability is established.
+- Direct airflow is a nuisance input to a microphone and must be controlled in the fixture. The present RMS-only score responds to changes in captured energy; FFT frequency is reported but does not contribute to detection. This experiment verifies the warning/recovery mechanism, not mechanical specificity. For subsequent machine experiments, keep position and airflow exposure fixed and label normal/variation sessions separately.
+- LD1 was physically reported during normal operation and after recovery; LD2 was reported during direct airflow. LD3's physical calibration indication has not been separately reported. Independent sampling/alignment/calibrated response, repeatable labeled fan variations, stack/ISR measurements, long-duration evaluation, vibration and Ethernet remain future gates.
+
+## December 1, 2026 — physical USB cycle and acoustic-change response
+
+This earlier acceptance step established physical boot and acoustic response. The owner reported completing the USB replug and speech/clap test. A read-only watcher observed the expected ST-LINK disappear and reappear, verified its USB identity and recorded a fresh session. No programming or SRAM reload occurred after reconnection.
+
+- `outputs/mic_powercycle_01`: **1866 windows over 120 s host time**, sequence **0–1865**, device uptime **567–120245 ms**. The stream started with 32 calibration windows, then normal operation; the boot header itself was not captured. Physical disconnection/reconnection is timestamped in `outputs/flash_20261201_01/power-cycle-observation.json`. This establishes operation from installed Flash after the owner-performed USB power cycle.
+- **Zero missing sequences**, **zero overruns** across 29 health records, maximum reported foreground-plus-UART time **16 ms**. Normal monitoring retained features/control records only.
+- During the owner-reported speech/clap test, RMS reached **347/1000** and detector state changed between normal and anomaly, returning to normal afterward. There were **29 anomaly windows in 10 short episodes**. The individual speech/clap actions were not separately timestamped; these counts are acoustic-change response evidence, not true/false-positive metrics or fault diagnoses.
+- **178 clipped samples in 9 windows** were observed. Short impulses can have a high score while state remains normal because the detector requires three consecutive high-score windows. Reassess gain using the normal fan fixture; do not infer acoustic amplitude or classification accuracy from clipped claps.
+- The owner reported **LD6 green, LD4 red**, plus an independent fan supply. Per [UM3616 Rev 2, table 7](https://www.st.com/resource/en/user_manual/dm01239539.pdf#page=25), LD6 is ST-LINK power status and LD4 is ST-LINK communication status. Application indication uses LD1 green/LD2 red/LD3 blue. Their physical observation remains pending.
+- Reviewed the actual generated `mx_system.c` and `mx_gpio_default.c`: system initialization does configure PA5 output for LD1; application `board_init()` configures PG1/PG2 for LD2/LD3. No LED code change was required. Software configuration is not a substitute for observed light output or PCB solder-bridge confirmation.
+- Saved the complete summary, transitions and fixture limitations in `measurement-summary.json`; the flash receipt now records physical-cycle verification. **Still pending:** B1-triggered calibration, observed application LEDs, a stable guarded-fan baseline and safe acoustic variation/recovery. Independent sample-clock/alignment/frequency measurements and detection metrics remain outside this acceptance result.
+
+A fresh feature-only listener `mic_fan_baseline_01` was started for up to 600 s. The owner was asked to run a safely fixed fan from its own supply, place the microphone about 20 cm away and out of direct airflow, press B1 after stable operation, wait quietly and report LD1/LD2/LD3. No fan-baseline pass is claimed until those actions and their records are confirmed.
+
+## December 1, 2026 — persistent Flash deployment
+
+This deployment record supersedes the earlier SRAM-only status below; see the later physical-cycle result above. The owner explicitly approved the scoped temporary WRP change, then requested testing. Source remains the local `feat/board-mvp` working tree based on `122bf6f`; no remote push or contest submission occurred.
+
+- Official STM32CubeProgrammer **2.24.0** reidentified the same NUCLEO-C5A3ZG, device **0x45A**, revision **Z**, **3.29 V**. A fresh full under-reset backup again matched the preserved factory SHA-256 `808f9d63fda2a8d9622d30a925f430e65a8916b277d5ee6133887d8dee5e0032`.
+- Executed the authorized temporary **`WRPSGn1: 0xFFFFFFE0 → 0xFFFFFFE3`**, programmed `build/stm32c5-mic/openfault.elf` (**17,816 bytes**, ELF SHA-256 `b7bf7ddbabe21706de96b540f8d8eeafdef5b5a1bba40818c28f753fb4991a0d`), and verified through the official CLI. Only pages **0–2** were erased. An independent comparison of the full 1 MiB readback matched every ELF load segment and confirmed every byte at/after **0x08006000** unchanged from the factory image. No mass erase was used.
+- Restored **`WRPSGn1=0xFFFFFFE0`** immediately after programming. Parsed and compared all **26 displayed option fields** before/after: **no differences**, including RDP, BOOT_LOCK, BOOTADD and HDP. No key/OTP provisioning or RDP transition was performed. Full-readback SHA-256 is `7a592984433f12fa4d211d4c804f77abc677395c6a5ab61ca330a4205acd2c42`.
+- Executed software reset/run from Flash. The first listener `mic_flash_boot_01` failed immediately on an oversized serial event; its failed session was preserved. A 2 s UART diagnostic retained a short `0xFD` prefix followed by valid microphone JSON. The observed prefix is consistent with serial data accumulated during programming/reset; its electrical cause was not measured. The validator was not loosened to accept it.
+- The next strict capture `mic_flash_boot_02` recorded **622 windows over 40 s host time**, **zero missing sequences**, **zero overruns**, **zero clipped samples**, all normal-state events, maximum foreground-plus-UART time **16 ms**. This is running Flash capture/telemetry evidence; it does not establish labeled acoustic response or detection accuracy. Boot header was not captured by the failed first listener.
+- Evidence is local/ignored: `outputs/flash_20261201_01/` contains the owner authorization, preflight/upload/program/restore/reset logs, full before/after images, option comparison and flash receipt. `outputs/mic_flash_boot_02/` holds strict events, session, boundary and measurement summaries. Factory restoration has not been exercised.
+- **Pending:** observed physical USB power cycle, maintainer speech/clap response, B1/LED observation, guarded normal fan baseline and safe variation, I2S alignment/acoustic calibration and detection metrics. A read-only watcher was started for a maintainer-performed USB disconnect/reconnect and a new 120 s feature capture; no result is claimed until it completes.
+
+Executed deployment sequence, with explicit device serial and per-step logs (the option values are specific to the measured board, not generic defaults):
+
+```sh
+STM32_Programmer_CLI -c port=SWD sn=EXACT_SERIAL mode=UR reset=HWrst freq=4000 \
+  -ob WRPSGn1=0xFFFFFFE3
+STM32_Programmer_CLI -c port=SWD sn=EXACT_SERIAL mode=UR reset=HWrst freq=4000 \
+  -w build/stm32c5-mic/openfault.elf -v \
+  -u 0x08000000 0x100000 outputs/flash_20261201_01/post-flash.bin
+STM32_Programmer_CLI -c port=SWD sn=EXACT_SERIAL mode=UR reset=HWrst freq=4000 \
+  -ob WRPSGn1=0xFFFFFFE0 -ob displ
+STM32_Programmer_CLI -c port=SWD sn=EXACT_SERIAL mode=UR reset=HWrst freq=4000 -rst -run
+python tools/monitor.py --port /dev/cu.usbmodem21202 --source microphone \
+  --session-id mic_flash_boot_02 --seconds 40 --out outputs/mic_flash_boot_02
+```
+
+## December 1, 2026 — first physical microphone execution
+
+This earlier run superseded the preparation-only status. Its execution was **volatile SRAM**; see the later Flash deployment above. The maintainer confirmed microphone wiring and reconnected CN1. Exact physical PCB revision remains unconfirmed.
+
+- STM32CubeProgrammer **2.24.0** identified NUCLEO-C5A3ZG, Cortex-M33, device **0x45A**, revision **Z**, ST-LINK firmware **V3J17M10** and **3.29 V** target supply. A factory-data read under hardware reset confirmed **1024 KiB** Flash.
+- A successful 1 MiB hot-plug upload contained zero-filled protected regions. Read-only option-byte inspection found RDP Level 0, `BOOT_LOCK=0xB4`, `WRPSGn1=0xFFFFFFE0`, `HDP1_STRT=0`, `HDP1_END=0xB`. The original image contains `Starting OEMiRoT`, consistent with a protected factory boot path. Protection rules: [ST RM0522 Rev 1, sections 6.4–6.5](https://www.st.com/resource/en/reference_manual/rm0522-stm32c5-series-armbased-32bit-mcus-stmicroelectronics.pdf#page=155).
+- A second full read **under hardware reset** returned plausible original vectors (`SP=0x20022FE8`, reset `0x08003AF1`). Backup SHA-256 **808f9d63fda2a8d9622d30a925f430e65a8916b277d5ee6133887d8dee5e0032**. Evidence: ignored `outputs/bringup_20261201_01/factory-under-reset.bin`, CLI logs and receipt. Restore has not been tested. The initial hot-plug backup and first RAM-runner backup share SHA-256 `37978707c22c1d437175fcca6d7b4e7504eb0f9d1a2b3ca637efb851392059d5`; these contain HDP zeros and are not complete factory images.
+- pyOCD **0.45.0** loaded and read-back verified every SRAM ELF load segment, then started the microphone firmware. UART emitted `mode=microphone`, calibration and normal states. No Flash erase/write or option-byte modification was performed.
+- Physical session `outputs/mic_ram_01`: **838 feature windows** over **53.711 s** first-to-last device uptime; **zero missing sequences**, 32 calibration and 806 normal windows; **zero overruns** in 13 health records. RMS ranged **1–103 / 1000**. **One clipped sample** occurred. Maximum foreground processing plus UART time was **16 ms**; this excludes ISR CPU cost and does not measure inference latency. The 75 s host session includes time before SRAM execution began. See its local `measurement-summary.json`, `events.jsonl`, `session.json` and boundary receipt.
+- Reported **15957 Hz** is register-derived, not instrument-measured. The initial room audio was uncontrolled and the fan was requested off. This demonstrates running capture/telemetry, not labeled anomaly detection or calibrated acoustic fidelity.
+- Updated the RAM runner to reset-and-halt **before** identity/backup reads, record backup mode/vector plausibility and refuse SRAM execution for an unrecognized non-erased original image. The updated sequence was then executed as `outputs/ram_start_02`: plausible vectors, successful SRAM read-back, and backup SHA-256 identical to the official under-reset image (`808f9d63...e0032`). The subsequent microphone boot was recorded.
+- **Pending:** labeled speech/clap response, LED/B1 observation, normal fan baseline and safe variation, persistent Flash deployment, I2S alignment/frequency calibration, instrument measurements and detection accuracy. No remote push or contest submission occurred.
+
+The follow-up `mic_sound_check_01` session recorded **4519 windows over 300 s host time**, including one intentional SRAM reload/boot, with zero missing sequences, zero overruns, zero clipped samples and a maximum foreground time of **17 ms**. Speech/clap labels were requested but have not been confirmed by the maintainer; this is continuity evidence only.
+
+A generated 3 s, 1 kHz WAV was played with macOS `afplay -v 0.3`, without changing system volume. Initial sandbox playback failed (`AudioQueueStart -66680`); approved playback succeeded but began after `mic_tone_check_01` had ended, making that trial invalid. The corrected `mic_tone_check_02` captured **934 windows over 60 s**, zero sequence loss and overruns. It included **61 windows during playback**, but **none** reported a dominant frequency in 970–1030 Hz; RMS median remained 2/1000 before, during and after. Speaker routing, audibility and physical acoustic coupling were not confirmed. **Known-tone response is not established**; do not treat running nonconstant features alone as proof of correct microphone alignment or acoustic fidelity. Playback receipts and feature-only analyses are retained locally.
+
+Persistent Flash deployment was prepared as ignored `outputs/bringup_20261201_01/flash-plan.json`: the 17,816-byte image uses pages 0–2 (8 KiB/page). [RM0522 Rev 1 table 29](https://www.st.com/resource/en/reference_manual/rm0522-stm32c5xxx-series-advanced-armbased-32bit-mcus-stmicroelectronics.pdf#page=153) maps one WRP bit to two pages for C59x/5A3. The proposed temporary change is only `WRPSGn1: 0xFFFFFFE0 → 0xFFFFFFE3`, followed by page-scoped programming/read-back verification and restoration to `0xFFFFFFE0`. This option-byte command was rejected before execution by approval review because explicit owner authorization for that protection change is required. The owner was asked; the change and Flash deployment remain unexecuted. Do not retry through another interface without that authorization.
+
+Read-only `-ob displ` under hardware reset subsequently reconfirmed original `WRPSGn1=0xFFFFFFE0`, RDP Level 0, BOOT_LOCK and HDP settings unchanged (`protection-under-reset-unchanged.log`). A direct hot-plug Flash-register read while the RAM application ran returned zero and was not used as authoritative option-byte evidence. `ram_start_03` again produced the identical complete original Flash hash and verified SRAM execution. A feature-only `mic_user_check_01` listener was then left running for up to 600 s awaiting the maintainer's speech/clap response; its final result is not yet asserted.
+
+Device operations used an explicitly selected ST-LINK. Official CLI operations were `-c port=SWD mode=HOTPLUG` with `-r32`, `-r16`, `-ob displ` and `-u 0x08000000 0x100000`; then `-c port=SWD mode=UR reset=HWrst` with `-r32 0x08000000 0x20`, `-r32 0x08FFF800 0x10` and the full upload. The hot-plug factory-size read failed, while the under-reset read succeeded. Sandbox ST-LINK discovery and serial configuration initially failed; approved device access succeeded. No failed attempt is counted as a successful measurement.
+
+```sh
+python tools/monitor.py --port /dev/cu.usbmodem21202 --source microphone \
+  --session-id mic_ram_01 --seconds 75 --out outputs/mic_ram_01
+python tools/run_stm32_ram.py --elf build/stm32c5-mic-ram/openfault.elf \
+  --probe EXACT_SERIAL --out outputs/ram_start_01
+```
+
+## December 1, 2026 — acoustic MVP preparation
+
+Current work is in a local development checkout on `feat/board-mvp`, derived from `122bf6f`; the previous checkout was preserved. This section supersedes older not-implemented statements for the new code; physical acceptance remains pending.
+
+- Maintainer confirmed receipt of NUCLEO-C5A3ZG and availability of ICS-43434 and a 9 V computer fan. Observed STLINK-V3 and `/dev/cu.usbmodem21202`; pyOCD attach identified Cortex-M33. Physical PCB revision is not confirmed.
+- Native CTest PASS **3/3**, including **19 Python integration cases**. Clang ASan/UBSan also PASS **3/3**. New checks cover signed 24-bit slot conversion, ignored low byte, gain, sign, saturation, timed serial boundaries, strict capture health, raw-field rejection and overrun errors.
+- Replayed 80 explicitly synthetic events through `tools/monitor.py`, observed calibration/normal/anomaly, zero missing sequences. Ignored output: `outputs/software_console_20261201`. This is not acoustic evidence.
+- Cross compilation PASS: synthetic Flash target, microphone Flash target and microphone SRAM target. Microphone image text 17,720 + data 96 = **17,816 bytes**; allocated data/BSS/stack/heap RAM **21,968 bytes**. SRAM code allocation uses the first 64 KiB, with data/stack in the remaining 192 KiB. These are linker allocations, not runtime measurements.
+- Tools: Apple Clang 21.0.0, Python 3.12.8, CMake 4.1.2, Ninja 1.13.0, Arm GCC 14.3.Rel1 / 14.3.1, pyOCD 0.45.0 and pinned CubeC5/HAL2/LL 2.1.0. Arm archive SHA-256 matched the published value `30f4d08b219190a37cded6aa796f4549504902c53cfc3c7e044a8490b6eba1f7`.
+- Downloaded the official MacOS Arm STM32CubeProgrammer 2.24.0 and installed under ignored `.tools/STM32CubeProgrammer`; CLI `--version` confirmed **2.24.0**. Local installer ZIP SHA-256 `3ece69d09cf2d375ea6009c83de183fb6e32d252043a7183226e341ee74219f6` is an integrity record, not an independently published ST digest. No device programming or backup has run.
+- RAM runner parsed the SRAM ELF and refused a Flash-linked ELF. Target backup, SRAM write/read-back and execution remain **unexecuted**.
+- Reviewed CN7 and AF6 against official sources. Final wiring uses 3V3 pin 5, GND pin 19 and a separate SEL-to-GND pin 20 jumper. The SVG physical guide retains the original ST board photo and was visually inspected in the browser. A generated photo annotation was rejected as inaccurate.
+- **Pending:** wiring confirmation, actual microphone execution, sample alignment, measured sample clock, capture continuity, ISR load, state LEDs/button behavior, clipping, baseline behavior and safe fan variation tests. No measured anomaly accuracy is claimed. No Flash write, remote push or contest submission occurred.
+
+Native commands used `.venv/bin/cmake` and `.venv/bin/ctest` with `build/host` and `build/sanitize`, and the sanitizer flags below. Target builds use separate `build/stm32c5`, `build/stm32c5-mic`, and `build/stm32c5-mic-ram` directories. See [ACOUSTIC_MVP.md](ACOUSTIC_MVP.md) for the new flags and procedures. The previous checkout's read-only pinned SDK was selected with explicit `-DST_CUBE_ROOT`; no SDK source was changed. Existing newlib nosys linker warnings remain as described below.
+
+## Historical validation — October 29, 2026
+
 Executed on October 29, 2026, on macOS Apple Silicon. Local build/test results below do not demonstrate operation on either physical board.
 
 | Area | Status | Evidence / limits |

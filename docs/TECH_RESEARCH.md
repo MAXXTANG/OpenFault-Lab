@@ -1,5 +1,7 @@
 # Integration sources
 
+> Scope change, December 1, 2026: the current project is acoustic only, with USB to a laptop. The December 2–15 increment covers measurement validity, the live view and labeled controlled experiments. Vibration, TinyML, Ethernet, DMA and CubeMX2 regeneration are deferred. Earlier plans and bench results below are retained as history; see [the current experiment protocol](EXPERIMENT_PROTOCOL.md) and [validation](VALIDATION.md) for current evidence. CubeMX2 regeneration is still due in early January before submission.
+
 Reviewed October 29, 2026. Source availability is distinct from a successful local build or hardware test.
 
 | Topic | Pinned official reference | Finding |
@@ -22,4 +24,4 @@ Keep downloaded dependencies under ignored `.deps/` and tools under `.tools/`; d
 
 ## Open research
 
-No external STM32 sensor pin map is approved. I2S microphone compatibility, ADC fallback conditioning, IMU bandwidth, sensor alignment, DMA routing, Ethernet conflicts, and complete BOM need dedicated research after actual parts are selected. XIAO is a development aid; final competition hardware remains STM32C5.
+The December 1 acoustic review selects the available ICS-43434 and I2S3 PC10/PC11/PA4 AF6; see [ACOUSTIC_MVP.md](ACOUSTIC_MVP.md) for official references and the reviewed CN7 mapping. Continuous interrupt capture is implemented but awaits hardware validation. ADC fallback conditioning, IMU bandwidth, multisensor alignment, DMA routing and complete final BOM remain open. XIAO is a development aid; final competition hardware remains STM32C5.

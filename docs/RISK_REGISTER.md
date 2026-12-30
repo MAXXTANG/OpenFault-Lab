@@ -1,5 +1,7 @@
 # Current risks and limits
 
+> Scope change, December 1, 2026: the current project is acoustic only, with USB to a laptop. The December 2–15 increment covers measurement validity, the live view and labeled controlled experiments. Vibration, TinyML, Ethernet, DMA and CubeMX2 regeneration are deferred. Earlier plans and bench results below are retained as history; see [the current experiment protocol](EXPERIMENT_PROTOCOL.md) and [validation](VALIDATION.md) for current evidence. CubeMX2 regeneration is still due in early January before submission.
+
 | Risk | Current response | Verification still needed |
 | --- | --- | --- |
 | Synthetic data mistaken for sensor results | STM32 and host emit `source=synthetic`; XIAO emits `source=microphone` | Inspect hardware boot logs |

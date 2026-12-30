@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenFault Lab · Acoustic bench</title><link rel="stylesheet" href="/style.css"></head>
+<body><main>
+<header><div><p class="eyebrow">OPENFAULT LAB / STM32C5</p><h1>Listen for change.</h1><p>Acoustic anomaly experiment · USB bench view</p></div><div class="connection"><strong id="mode">CONNECTING</strong><p id="progress">Waiting for a feature window</p></div></header>
+<div id="notice" role="status">Normal monitoring keeps features only. Operator markers provide the scene labels.</div>
+<section class="metrics" aria-label="Current measurements">
+<article><p>AC energy</p><strong id="db">—</strong><small id="dbNote">dBFS · not calibrated sound pressure</small></article>
+<article><p>Deviation score</p><strong id="score">—</strong><small id="threshold">Entry / recovery thresholds unavailable</small></article>
+<article><p>Detector state</p><strong id="state">Waiting</strong><small id="calibration">Baseline not observed</small></article>
+</section>
+<section class="plots"><article><div class="section-title"><h2>Energy over time</h2><span>Latest 600 windows</span></div><canvas id="energy" width="1100" height="240" aria-label="Energy trend in dBFS"></canvas><p class="axis">Old v1 energy is approximate and includes legacy gain 8.</p></article>
+<article><div class="section-title"><h2>Score & hysteresis</h2><span id="scoreCaption">Frozen baseline</span></div><canvas id="scores" width="1100" height="190" aria-label="Score and thresholds"></canvas></article></section>
+<section class="lower"><article><div class="section-title"><h2>Frequency bands</h2><span>Display only · 60 Hz–7.5 kHz</span></div><div id="bands" aria-label="Twelve band energies"></div><p class="axis" id="bandNote">Twelve logarithmic bands. Not used in detection.</p></article>
+<article><h2>Capture quality</h2><dl><dt>Missing feature sequences</dt><dd id="gaps">—</dd><dt>Capture overruns</dt><dd id="overruns">—</dd><dt>Clipped samples / session</dt><dd id="clips">—</dd><dt>Reset flags</dt><dd id="reset">Not observed</dd><dt>Boots / B1 resets</dt><dd id="boots">—</dd></dl><pre id="quality">No calibration summary yet</pre></article></section>
+<section class="markers"><div><h2>Operator scene markers</h2><p>Press <kbd>S</kbd> to start, <kbd>E</kbd> to end. Labels describe the action, independent of the detector.</p></div><div class="controls"><label>Scene <input id="scene" value="normal_a" maxlength="64" pattern="[A-Za-z0-9_-]+"></label><button id="start">Start scene (S)</button><button id="end">End scene (E)</button></div><p id="markerStatus" aria-live="polite">No active scene</p><ol id="markerLog"></ol></section>
+<footer>Open-source acoustic testbed · Local assets only · Controlled operating changes are not diagnosed faults.</footer>
+</main><script src="/app.js"></script></body></html>

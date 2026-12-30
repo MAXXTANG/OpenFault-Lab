@@ -1,0 +1,17 @@
+{
+  "session_id": "REPLACE_WITH_UNIQUE_RUN_SLUG",
+  "device_id": "p1s_01",
+  "printer_model": "Bambu Lab P1S",
+  "print_job": "REPLACE_WITH_ANONYMOUS_FILE_ID_MATERIAL_AND_PROFILE",
+  "reference_phase": "REPLACE_WITH_REPEATABLE_LAYER_RANGE_TOOLPATH_AND_FAN_STATE",
+  "microphone_distance_cm": null,
+  "microphone_direction": "REPLACE_WITH_PORT_DIRECTION_AND_HEIGHT",
+  "fixture": "REPLACE_WITH_PANEL_SIDE_SUPPORT_AND_DOOR_LID_POSITIONS",
+  "firmware_commit": "0000000000000000000000000000000000000000",
+  "elf_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "schema_version": 2,
+  "raw_capture": false,
+  "environment": "REPLACE_WITH_BACKGROUND_AND_ROOM_CONDITIONS",
+  "operator_notes": "REPLACE_WITH_MACHINE_STATE_AND_OBSERVATIONS",
+  "dataset_license": "UNRELEASED_PRIVATE"
+}

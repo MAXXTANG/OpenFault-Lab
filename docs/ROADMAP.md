@@ -1,13 +1,17 @@
 # Roadmap
 
-The first implementation increment is now present: shared C core, native tests, a XIAO microphone sketch, and an STM32 UART synthetic target. Remaining items below are planned work, not completed results. The internal completion target is January 28, 2027; hardware availability may require revising the schedule.
+> Scope change, December 1, 2026: the current project is acoustic only, with USB to a laptop. The December 2–15 increment covers measurement validity, the live view and labeled controlled experiments. Vibration, TinyML, Ethernet, DMA and CubeMX2 regeneration are deferred. Earlier plans and bench results below are retained as history; see [the current experiment protocol](EXPERIMENT_PROTOCOL.md) and [validation](VALIDATION.md) for current evidence. CubeMX2 regeneration is still due in early January before submission.
+
+The shared C core, native/offline workflow and first STM32 acoustic target are present. On December 1, 2026, the first acoustic bench loop passed Flash read-back, a physical USB cycle, B1 normal calibration, owner-observed LD2 under direct airflow and LD1 recovery without relearning. This is an acoustic/nuisance-airflow demonstration; repeatable machine-condition evaluation remains open. See [VALIDATION.md](VALIDATION.md) for clipping, early reboot records and measured scope. The internal completion target is January 28, 2027.
 
 ## P0: Feasibility and design review — partial
 
-- [ ] Confirm board availability and the exact NUCLEO-C5A3ZG revision.
+- [x] Receive NUCLEO-C5A3ZG and identify MCU 0x45A, silicon revision Z.
+- [ ] Confirm the exact physical PCB revision and solder-bridge configuration.
 - [x] Pin official STM32CubeC5/HAL2 sources for the UART increment.
 - [ ] Complete board schematic, errata, and external-sensor documentation review.
-- [ ] Verify I2S microphone compatibility and an ADC fallback, including actual pins and timing.
+- [x] Verify the first I2S microphone's official pin mapping and observe physical acoustic-change response.
+- [ ] Independently measure I2S clock/alignment; reassess an ADC fallback if needed.
 - [ ] Choose an accelerometer and verify its interface, bandwidth, sample rate, and mounting.
 - [ ] Verify pin conflicts, DMA routing, time alignment, Ethernet resources, and power requirements.
 - [x] Estimate PCM/FFT streaming memory and link the UART synthetic target.
@@ -31,7 +35,17 @@ The no-flash tooling is implemented:
 - [ ] Acquire authorized, labeled real-machine sessions and report measured results.
 - [ ] Instrument device timing, DMA continuity and memory high-water on hardware.
 
-## P2: STM32C5 implementation — UART target started
+## P2: STM32C5 implementation — acoustic acceptance in progress
+
+- [x] Build the synthetic, microphone Flash and microphone SRAM targets reproducibly.
+- [x] Back up the factory image under reset, program only required Flash pages, verify full readback and restore temporary protection settings.
+- [x] Verify operation after a physical USB cycle and continuous feature telemetry without gaps/overruns in the recorded sessions.
+- [x] Observe anomaly and recovery states during owner-reported speech/claps; document clipped peaks and debounce limitations.
+- [x] Confirm B1 calibration and owner-observed LD1 normal/LD2 warning/LD1 recovery.
+- [ ] Observe LD3's physical calibration indication.
+- [x] Complete the first owner-reported fan baseline and safe airflow-change/recovery bench loop.
+- [ ] Evaluate repeatable labeled normal/variation machine sessions with controlled airflow and clipped-input handling.
+- [ ] Measure runtime ISR/stack budgets and independently calibrate sampling/alignment.
 
 Verify the official toolchain and a reproducible build/flash path. Bring up UART, microphone acquisition, the accelerometer, and DSP independently before integration. Measure resources before considering TinyML. Complete UART output first, then local Ethernet summaries; acquisition must continue if the network is unavailable.
 

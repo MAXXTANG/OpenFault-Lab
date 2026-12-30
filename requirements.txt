@@ -1,0 +1,2 @@
+# Serial access only; the local dashboard and replay use Python's standard library.
+pyserial==3.5

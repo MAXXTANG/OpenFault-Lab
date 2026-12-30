@@ -93,11 +93,13 @@ def load_manifest(path):
     return doc, path.parent
 
 
-def extract(executable, source, output, tail_policy):
+def extract(executable, source, output, tail_policy, acoustic=False):
     digest = hashlib.sha256()
     with wave.open(str(source), "rb") as recording:
-        if (recording.getnchannels(), recording.getsampwidth(), recording.getframerate(),
-                recording.getcomptype()) != (1, 2, RATE, "NONE"):
+        width, rate = recording.getsampwidth(), recording.getframerate()
+        format_ok = (recording.getnchannels() == 1 and recording.getcomptype() == "NONE" and
+                     (width in (2, 3) and 15000 <= rate <= 17000 if acoustic else (width, rate) == (2, RATE)))
+        if not format_ok:
             raise ValueError("WAV must be uncompressed PCM16 mono at 16000 Hz")
         frames = recording.getnframes()
         if frames < WINDOW or frames > RATE * 3600:
@@ -113,13 +115,14 @@ def extract(executable, source, output, tail_policy):
                 while remaining:
                     n = min(remaining, RATE)
                     data = recording.readframes(n)
-                    if len(data) != n * 2:
+                    if len(data) != n * width:
                         raise ValueError("Truncated WAV payload")
                     digest.update(data)
                     raw.write(data)
                     remaining -= n
             with output.open("x", encoding="utf-8") as stream:
-                result = subprocess.run([str(executable), str(pcm)], stdout=stream,
+                command = [str(executable), str(pcm)] + ([str(width*8), str(rate)] if acoustic else [])
+                result = subprocess.run(command, stdout=stream,
                                         stderr=subprocess.PIPE, text=True, check=False)
             if result.returncode:
                 raise ValueError("C feature extractor failed: " + result.stderr.strip())

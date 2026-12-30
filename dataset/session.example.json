@@ -1,0 +1,16 @@
+{
+  "session_id": "REPLACE_WITH_NEW_SESSION_SLUG",
+  "device_id": "bench_fan_01",
+  "fan_model": "REPLACE_WITH_ACTUAL_MODEL_AND_RATED_RANGE",
+  "supply_voltage_v": 9.0,
+  "microphone_distance_cm": 20.0,
+  "microphone_direction": "REPLACE_WITH_MEASURED_DIRECTION_OUTSIDE_AIRFLOW",
+  "fixture": "REPLACE_WITH_FIXED_MOUNT_AND_ANONYMOUS_SKETCH_REFERENCE",
+  "firmware_commit": "0000000000000000000000000000000000000000",
+  "elf_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+  "schema_version": 2,
+  "raw_capture": true,
+  "environment": "REPLACE_WITH_ROOM_BACKGROUND_AND_PLAYBACK_LICENSE_IF_USED",
+  "operator_notes": "TEMPLATE ONLY. Replace example voltage/distance with actual measurements. No identifying data.",
+  "dataset_license": "UNRELEASED_PRIVATE"
+}

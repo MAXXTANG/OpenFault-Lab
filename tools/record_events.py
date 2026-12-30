@@ -12,7 +12,7 @@ from openfault.events import record
 
 
 @contextmanager
-def serial_lines(port, seconds):
+def serial_lines(port, seconds, align=False, boundary_stats=None):
     # macOS/Linux only. No upload command, serial writes, explicit DTR manipulation, or discovery.
     import select
     import termios
@@ -27,8 +27,10 @@ def serial_lines(port, seconds):
         config[6][termios.VTIME] = 0
         termios.tcsetattr(fd, termios.TCSANOW, config)
         def generate():
+            import json
             deadline = time.monotonic()+seconds
             pending = b""
+            first = True
             while time.monotonic() < deadline:
                 if not select.select([fd], [], [], min(0.5, max(0, deadline-time.monotonic())))[0]:
                     continue
@@ -40,11 +42,23 @@ def serial_lines(port, seconds):
                     line, pending = pending.split(b"\n", 1)
                     if len(line) > 4096:
                         raise ValueError("Oversized serial event")
+                    if first and align:
+                        first = False
+                        try:
+                            json.loads(line)
+                        except (ValueError, UnicodeError):
+                            if boundary_stats is not None:
+                                boundary_stats["leading_bytes"] = len(line)+1
+                            continue
+                    first = False
                     yield line.decode("utf-8")
                 if len(pending) > 4096:
                     raise ValueError("Oversized serial event")
             if pending:
-                raise ValueError("Capture ended with an incomplete serial line")
+                if not align:
+                    raise ValueError("Capture ended with an incomplete serial line")
+                if boundary_stats is not None:
+                    boundary_stats["trailing_bytes"] = len(pending)
         yield generate()
     finally:
         try:

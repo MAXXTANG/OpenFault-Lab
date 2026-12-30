@@ -244,6 +244,35 @@ class EventTests(unittest.TestCase):
         self.assertEqual(json.loads((self.root/"cli/session.json").read_text())["feature_events"], 4)
 
     @unittest.skipUnless(os.name == "posix", "virtual serial test requires POSIX")
+    def test_timed_serial_alignment_preserves_complete_events(self):
+        import pty
+        master, slave = pty.openpty()
+        boundary = {}
+        try:
+            with serial_lines(os.ttyname(slave), 0.1, align=True, boundary_stats=boundary) as lines:
+                os.write(master, b'partial-prefix\n'+json.dumps(event()).encode()+b'\n{"v":')
+                summary = record(lines, self.root/"aligned", "s", "d", "synthetic", "serial")
+            self.assertEqual(summary["feature_events"], 1)
+            self.assertEqual(boundary, {"leading_bytes": 15, "trailing_bytes": 5})
+        finally:
+            os.close(master)
+            os.close(slave)
+
+    def test_health_validates_counters_and_fails_on_overrun(self):
+        health = {"type": "health", "sample_rate_hz": 15957, "captured_windows": 64,
+                  "processed_windows": 64, "overruns": 0, "process_ms_max": 20}
+        def capture(name, item):
+            return record([json.dumps(event(source="microphone")), json.dumps(item)],
+                          self.root/name, "s", "d", "microphone")
+        self.assertTrue(capture("good_health", health)["complete"])
+        with self.assertRaisesRegex(ValueError, "capture overruns"):
+            capture("overrun", dict(health, overruns=1))
+        with self.assertRaises(ValueError):
+            capture("bad_health", dict(health, sample_rate_hz=True))
+        with self.assertRaises(ValueError):
+            capture("raw_health", dict(health, pcm=[1, 2, 3]))
+
+    @unittest.skipUnless(os.name == "posix", "virtual serial test requires POSIX")
     def test_serial_adapter_with_virtual_terminal(self):
         import pty
         master, slave = pty.openpty()

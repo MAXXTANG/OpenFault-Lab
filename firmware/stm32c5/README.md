@@ -1,6 +1,14 @@
 # STM32C5 UART bring-up
 
-Target: NUCLEO-C5A3ZG. This increment boots ST's generated HAL2 system initialization, processes **synthetic** PCM windows, and sends newline-delimited JSON over USART2. There are no external sensor drivers yet.
+## Current acoustic-only v2 source
+
+The last confirmed deployment was normal v2 on December 2. The December 16 candidate adds a provisional 3 dB upper bound on retained calibration scatter. The [P1S workflow](../../docs/P1S_QUICKSTART.md) uses only the normal microphone build, with raw capture off. See [validation](../../docs/VALIDATION.md) for the build, replay and pending physical checks.
+
+Use `tools/build_stm32.py --microphone --build build/v2-mic`, add `--ram` for SRAM linkage, or `--raw-capture` only for a separate approved experiment. Build tools never program hardware. Synthetic v2 emits `mode=synthetic` and cycles its amplitude over 1024 windows; it is not microphone evidence. The older descriptions below are retained as history.
+
+Target: NUCLEO-C5A3ZG. The default target boots ST's generated HAL2 system initialization, processes **synthetic** PCM windows, and sends newline-delimited JSON over USART2. Add `-DOF_MICROPHONE=ON` in a separate build directory for the new ICS-43434 I2S3 capture target. See [acoustic MVP](../../docs/ACOUSTIC_MVP.md) for reviewed wiring and pending hardware acceptance. `-DOF_RUN_FROM_RAM=ON` additionally builds a volatile SRAM image; it does not deploy to flash.
+
+December 1, 2026: the microphone SRAM image was loaded, read-back verified and executed, followed by owner-authorized persistent Flash deployment. The official programmer erased only pages 0–2 and verified the ELF; an independent full-image comparison confirmed the rest of Flash unchanged. Original write protection was restored and all 26 displayed option fields matched. A physical USB cycle, continuous microphone telemetry, B1 fan calibration, owner-observed LD2 under direct airflow and LD1 recovery without relearning were verified. This is the first acoustic bench loop, not mechanical-fault validation. See [validation](../../docs/VALIDATION.md) for clipping, early pre-calibration reboots and measurement limits.
 
 ## Build
 

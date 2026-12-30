@@ -11,6 +11,7 @@ Original application code, tests, scripts, and project documentation use the rep
 | CMSIS Core | `2327f7224ff212b2436e5a4cadda3288143fd041` | `arch/cmsis/LICENSE.md` | Cortex-M support |
 | Arduino ESP32 | 3.3.2 | [Upstream license files](https://github.com/espressif/arduino-esp32/tree/3.3.2) | XIAO build/runtime and ESP_I2S |
 | Arm GNU Toolchain | 14.3.Rel1 | Toolchain `share/doc` license notices | Cross compiler and runtime |
+| pySerial | 3.5 | [BSD-3-Clause upstream license](https://github.com/pyserial/pyserial/blob/v3.5/LICENSE.txt) | Optional host USB/VCP access; installed by requirements.txt, not vendored |
 
 Preserve all downloaded license and copyright files. The build creates a local copy of ST's linker script with its original notices and increases its stack reservation from 1 KiB to 4 KiB. Generated files, ST sources, compiled binaries, and toolchains are not committed or covered by the project's MIT grant. Review notices before distributing any combined binary.
 

@@ -6,29 +6,52 @@
 
 void of_detector_reset(of_detector *d) { if (d) memset(d, 0, sizeof(*d)); }
 
-int of_analyze(const int16_t *pcm, size_t n, uint32_t rate,
-               of_workspace *w, of_features *out)
+static int32_t sample_at(const void *pcm, size_t i, int bits)
+{
+    return bits == 24 ? ((const int32_t *)pcm)[i] : ((const int16_t *)pcm)[i];
+}
+float of_band_edge(unsigned index)
+{
+    return index <= OF_BANDS ? 60.0f * powf(125.0f, (float)index/(float)OF_BANDS) : 0.0f;
+}
+static float power_db(float power)
+{
+    return fmaxf(OF_DB_MIN, 10.0f * log10f(fmaxf(power, 1.0e-16f)));
+}
+static int analyze(const void *pcm, size_t n, uint32_t rate,
+                   of_workspace *w, of_features *out, int bits)
 {
     if (!pcm || !w || !out || n != OF_WINDOW || !rate) return 0;
     of_features f = {0};
-    float sum = 0.0f, squares = 0.0f;
+    int64_t sum_samples = 0;
+    float squares = 0.0f;
+    float full_scale = bits == 24 ? 8388608.0f : 32768.0f;
+    int32_t minimum = bits == 24 ? -8388608 : INT16_MIN;
+    int32_t maximum_sample = bits == 24 ? 8388607 : INT16_MAX;
     unsigned crossings = 0;
     for (size_t i = 0; i < n; ++i) {
-        float x = (float)pcm[i] / 32768.0f;
-        sum += x;
+        int32_t sample = sample_at(pcm, i, bits);
+        if (sample < minimum || sample > maximum_sample) return 0;
+        float x = (float)sample / full_scale;
+        sum_samples += sample;
         if (fabsf(x) > f.peak) f.peak = fabsf(x);
-        if (pcm[i] == INT16_MIN || pcm[i] == INT16_MAX) ++f.clipped_samples;
+        if (sample == minimum || sample == maximum_sample) ++f.clipped_samples;
     }
-    f.mean = sum / (float)n;
+    /* Exact integer accumulation avoids float DC-sum drift hiding small 24-bit changes. */
+    f.mean = (float)sum_samples / ((float)n * full_scale);
+    float hann_squares = 0.0f;
     for (size_t i = 0; i < n; ++i) {
-        float x = (float)pcm[i] / 32768.0f - f.mean;
+        float x = (float)sample_at(pcm, i, bits) / full_scale - f.mean;
         squares += x * x;
-        if (i && ((x >= 0.0f) != (((float)pcm[i-1] / 32768.0f - f.mean) >= 0.0f)))
+        if (i && ((x >= 0.0f) != (((float)sample_at(pcm, i-1, bits) / full_scale - f.mean) >= 0.0f)))
             ++crossings;
-        w->real[i] = x * (0.5f - 0.5f * cosf(2.0f * OF_PI * (float)i / (float)(n-1)));
+        float hann = 0.5f - 0.5f * cosf(2.0f * OF_PI * (float)i / (float)(n-1));
+        hann_squares += hann * hann;
+        w->real[i] = x * hann;
         w->imag[i] = 0.0f;
     }
     f.ac_rms = sqrtf(squares / (float)n);
+    f.rms_dbfs = power_db(squares / (float)n);
     f.zero_crossing_rate = (float)crossings / (float)(n-1);
     /* In-place radix-2 complex FFT, with a real, Hann-windowed input. */
     for (size_t i = 1, j = 0; i < n; ++i) {
@@ -57,16 +80,32 @@ int of_analyze(const int16_t *pcm, size_t n, uint32_t rate,
         }
     }
     float total = 0.0f, weighted = 0.0f, maximum = 0.0f;
+    float edges[OF_BANDS+1U], band_power[OF_BANDS] = {0};
+    for (unsigned b = 0; b <= OF_BANDS; ++b) edges[b] = of_band_edge(b);
     for (size_t k = 1; k <= n/2; ++k) {
         float power = w->real[k]*w->real[k] + w->imag[k]*w->imag[k];
         float hz = (float)k * (float)rate / (float)n;
         total += power; weighted += power * hz;
+        for (unsigned b = 0; b < OF_BANDS; ++b) {
+            if (hz >= edges[b] && hz < edges[b+1U])
+                band_power[b] += power * (k == n/2 ? 1.0f : 2.0f) / ((float)n * hann_squares);
+        }
         if (power > maximum) { maximum = power; f.dominant_hz = hz; }
     }
     if (total > 1.0e-12f) f.centroid_hz = weighted / total;
     else f.dominant_hz = 0.0f;
+    for (unsigned b = 0; b < OF_BANDS; ++b) f.bands_dbfs[b] = power_db(band_power[b]);
     *out = f;
     return 1;
+}
+int of_analyze(const int16_t *pcm, size_t n, uint32_t rate, of_workspace *w, of_features *out)
+{
+    return analyze(pcm, n, rate, w, out, 16);
+}
+int of_analyze24(const int32_t *pcm, size_t n, uint32_t rate, of_workspace *w, of_features *out)
+{
+    if (rate < 15000U || rate > 17000U) return 0; /* Fixed 60..7500 Hz band definition. */
+    return analyze(pcm, n, rate, w, out, 24);
 }
 
 int of_detector_update(of_detector *d, float rms, of_detection *out)

@@ -1,6 +1,18 @@
-# First firmware increment
+# Acoustic-only architecture and historical increments
 
-Design review: October 29, 2026. The maintainer has a **XIAO ESP32S3 Sense**. Availability of the STM32 board and external accelerometer is not confirmed.
+**December 16, 2026** — The [P1S pilot](P1S_QUICKSTART.md) keeps the existing I2S and feature-only USB paths. A candidate upper limit on retained scatter protects the frozen baseline. The Mac can screen older firmware summaries independently. The printer has no electrical or software connection to the detector.
+
+> Scope change, December 1, 2026: the current project is acoustic only, with USB to a laptop. The December 2–15 increment covers measurement validity, the live view and labeled controlled experiments. Vibration, TinyML, Ethernet, DMA and CubeMX2 regeneration are deferred. Earlier plans and bench results below are retained as history; see [the current experiment protocol](EXPERIMENT_PROTOCOL.md) and [validation](VALIDATION.md) for current evidence. CubeMX2 regeneration is still due in early January before submission.
+
+## December 2, 2026 source
+
+I2S3 interrupt capture on the reviewed ICS-43434 pins fills four signed 24-bit windows held in int32 RAM. The shared C core removes DC, calculates RMS dBFS and Hann/FFT band energies, fits a frozen median/MAD-filtered dB baseline, then applies bidirectional configurable hysteresis. Bands are telemetry only. UART2 sends v2 features and quality events to a loopback-only Python laptop dashboard. Serial and replay implement the same row interface; scene markers originate only at the operator UI. See [measurement details](ACOUSTIC_MVP.md), [schema](TELEMETRY.md) and [experiment protocol](EXPERIMENT_PROTOCOL.md).
+
+Experimental raw code is included only with `OF_RAW_CAPTURE=ON`; that image frames audio and JSON with sequence/count/CRC and is visibly identified. The host writes one contiguous WAV and journal, invalidating the session on corruption/reset/gaps. Normal images contain no audio frame code. Native and cross-build evidence do not substitute for the pending transport/acoustic hardware gates.
+
+## Historical first-increment design
+
+Design review: October 29, 2026. The maintainer had a **XIAO ESP32S3 Sense**. Availability of the STM32 board and external accelerometer had not yet been confirmed at that review.
 
 ## Decisions
 
