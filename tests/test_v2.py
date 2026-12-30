@@ -481,6 +481,15 @@ class V2Tests(unittest.TestCase):
         self.assertEqual(session.snapshot()["indicator"]["status"], "error")
         self.assertIsNone(session.snapshot()["indicator"]["pattern"])
 
+    def test_poll_after_finish_does_not_rewrite_session(self):
+        replay = LiveSession(self.root/"closed", metadata(), "microphone", replay=True)
+        replay.consume({"host_elapsed_ms": 0, "event": dict(self.events[501], source="microphone")})
+        replay.finish()
+        saved = json.loads((replay.output/"session.json").read_text())
+        with mock.patch.object(Path, "write_text", side_effect=AssertionError("late write")):
+            for _ in range(2):
+                self.assertEqual(replay.snapshot()["summary"], saved)
+
     def test_retained_linear_rule_can_compare_v2(self):
         path = self.root/"v2.jsonl"; path.write_text("\n".join(self.json_lines)+"\n")
         result = linear_reference(path)

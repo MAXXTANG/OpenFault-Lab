@@ -116,7 +116,7 @@ class LiveSession:
         self.stream = None if external_writer else (self.output/"events.jsonl").open("x")
         self._summary()
 
-    def _summary(self):
+    def _summary(self, *, persist=True):
         baseline_valid = self.calibration["valid"] if self.calibration else None
         printer = "printer_model" in self.metadata
         baseline_ok = printer_baseline_usable(self.calibration) if printer else baseline_valid is not False
@@ -133,7 +133,7 @@ class LiveSession:
                        provenance="replay_demo" if self.replay else "measured_features")
         if printer:
             summary.update(printer_baseline_usable=baseline_ok, printer_std_limit_centi=PRINTER_STD_LIMIT_CENTI)
-        if not self.external_writer:
+        if persist and not self.external_writer:
             temp = self.output/"session.json.tmp"
             temp.write_text(json.dumps(summary, indent=2, allow_nan=False)+"\n")
             temp.replace(self.output/"session.json")
@@ -267,6 +267,8 @@ class LiveSession:
 
     def snapshot(self):
         with self.lock:
-            return {"rows": list(self.rows), "summary": self._summary(), "boot": self.latest_boot,
+            # finish() owns the final checkpoint. Late polls must not rewrite it.
+            summary = self._summary(persist=not self.finished)
+            return {"rows": list(self.rows), "summary": summary, "boot": self.latest_boot,
                     "calibration": self.calibration, "finished": self.finished, "replay": self.replay,
                     "indicator": self._indicator()}

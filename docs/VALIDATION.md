@@ -2,7 +2,7 @@
 
 ## Expected LED display for normal v2 microphone telemetry
 
-Offline host checks ran with Python 3.12.8, CTest 4.1.2 and Node.js 24.24.0. Both suites passed 14/14, including 29 cases in the host v2 test. The new tests cover freshness, discontinuation, calibration reset and rejection, source restrictions and replay. A JavaScript smoke test with simulated server responses checked that a dropped connection clears the lamps and current metrics. A loopback browser replay of a local microphone journal showed the red replay indication alongside the missing-baseline warning. This validates the display logic only. Physical LED readback and a fresh connected-board trial remain unverified.
+Offline host checks ran with Python 3.12.8, CTest 4.1.2 and Node.js 24.24.0. Both suites passed 14/14, including 30 cases in the host v2 test. The new tests cover freshness, discontinuation, calibration reset and rejection, source restrictions and replay. A JavaScript smoke test with simulated server responses checked that a dropped connection clears the lamps and current metrics. A loopback browser replay of a local microphone journal showed the red replay indication alongside the missing-baseline warning. After the server stopped, the browser cleared the estimate. A late dashboard poll initially rewrote a completed summary during temporary directory removal. After the fix, eight HTTP reads left the finalized file timestamp unchanged and the temporary session closed cleanly. These checks cover the host display and file handling. Physical LED readback and a fresh connected-board trial remain unverified.
 
 ```sh
 .venv/bin/ctest --test-dir build/github-check-native --output-on-failure
