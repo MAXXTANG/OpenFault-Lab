@@ -161,3 +161,9 @@ endforeach()
 
 add_test(NAME wireless_dashboard COMMAND "${Python3_EXECUTABLE}"
   "${CMAKE_SOURCE_DIR}/tests/test_wireless.py")
+
+# Host-only evaluation. No STM32 target or BLE schema changes.
+add_executable(test_temporal tests/test_temporal.c firmware/common/temporal.c)
+target_include_directories(test_temporal PRIVATE firmware/common)
+target_compile_options(test_temporal PRIVATE -Wall -Wextra -Werror -Wconversion)
+add_test(NAME temporal_ae_v4 COMMAND test_temporal)

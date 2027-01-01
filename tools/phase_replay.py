@@ -15,13 +15,17 @@ sys.path.insert(0, str(ROOT / "host"))
 from openfault.events import unwrap, validate
 
 
-def compile_replay(folder, weights, profiles, cc="cc", revision_c=False, revision_d=False):
+def compile_replay(folder, weights, profiles, cc="cc", revision_c=False, revision_d=False, v4=False):
+    revision_d = revision_d or v4
     core = ROOT / "firmware/common"
     exe = folder / "phase_replay"
     shutil.copyfile(weights, folder / "of_model_weights.h")
     shutil.copyfile(profiles, folder / "of_phase_profiles.h")
     files = ["phase", "model_led", "band_fit", "tiny_audio", "acoustic", "telemetry_v2"]
+    if v4:
+        files.append("temporal")
     subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Wconversion", "-Werror",
+                    *(["-DOF_AE_V4=1"] if v4 else []),
                     *(["-DOF_AE_V3_C=1"] if revision_c or revision_d else []),
                     *(["-DOF_AE_V3_D=1"] if revision_d else []),
                     "-DOF_BAND_FIT=1", "-DOF_MODEL_LED=1", "-DOF_AE_V2=1", "-DOF_AE_V3=1", "-I", str(folder), "-I", str(core),
@@ -138,14 +142,19 @@ def main():
     revisions = p.add_mutually_exclusive_group()
     revisions.add_argument("--revision-c", action="store_true", help="Use experimental ae_v3 C policy")
     revisions.add_argument("--revision-d", action="store_true", help="Use experimental ae_v3 D policy")
+    revisions.add_argument("--v4", action="store_true", help="Offline D + temporal candidate")
     p.add_argument("--cc", default="cc")
     p.add_argument("--verify", action="store_true", help="Compare ae_v3 scores and commands from boot")
     args = p.parse_args()
+    if args.v4 and args.verify:
+        p.error("--v4 is offline only and cannot verify board output")
     args.out.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(dir=args.out) as temp:
-        exe = compile_replay(Path(temp), args.weights, args.profiles, args.cc, args.revision_c, args.revision_d)
+        exe = compile_replay(Path(temp), args.weights, args.profiles, args.cc, args.revision_c, args.revision_d, v4=args.v4)
         res = run(exe, args.journal, args.out/"predictions.jsonl", args.verify, args.revision_c, args.revision_d)
-    if args.revision_d:
+    if args.v4:
+        res["revision"] = "ae_v4_offline"
+    elif args.revision_d:
         res["revision"] = "D"
     elif args.revision_c:
         res["revision"] = "C"

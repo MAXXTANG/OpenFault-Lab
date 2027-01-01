@@ -1,5 +1,23 @@
 # Validation status
 
+## ae_v4 A · offline only, January 1, 2027
+
+[Policy, matched traces, controls and limitations](AE_V4_OFFLINE.md).
+Base commit `a26538b`. Python 3.12.8 and CMake 4.1.2. Ran
+`python3 tools/v4_regression.py --out outputs/m14/final` and
+`python3 tools/p1s_regression.py --out outputs/m14/checks/cd`. The
+paired January checks passed and C/D summaries matched their fixture.
+Debug and ASan/UBSan CTest passed 37/37 each (build/v4-host and
+build/v4-san, sanitizer flags `-fsanitize=address,undefined -fno-omit-frame-pointer`).
+The native temporal unit test covers loss, clipping, timeouts, flat
+attenuation, persistent spectral growth and contradictory evidence.
+
+Using dataset/p1s-20270101 weights and profiles, `tools/phase_regression.py
+--v4` with the local m5_run_01/final/suite.json passed 28 legacy cases.
+`tools/phase_replay.py --v4` on the two December 31 fallback segments
+gave 41 and 708 alert windows. The latter remained unresolved. This run
+used no device, network telemetry or new recordings. No new weights.
+
 ## Revision D · offline regression and SRAM build, January 1, 2027
 
 [Results, decisions, commands and remaining limitations](P1S_REVISION_D.md).

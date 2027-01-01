@@ -1,0 +1,17 @@
+/* SPDX-License-Identifier: MIT */
+#ifndef OF_TEMPORAL_H
+#define OF_TEMPORAL_H
+
+#include "phase.h"
+
+/* Native replay candidate. Reset alongside the underlying D policy. */
+typedef struct {
+    float level, band[OF_BANDS];
+    uint32_t rise[OF_BANDS], split_drop;
+    unsigned warm, age, contrary, quiet, blocked;
+} of_temporal;
+
+/* The input is D's decision. Only the presentation changes, never D's fit. */
+of_phase of_temporal_step(of_temporal *s, const of_features *f, of_phase phase,
+                          of_detection *out);
+#endif

@@ -87,14 +87,17 @@ def main():
     revisions = p.add_mutually_exclusive_group()
     revisions.add_argument("--revision-c", action="store_true", help="Use experimental ae_v3 C policy")
     revisions.add_argument("--revision-d", action="store_true", help="Use experimental ae_v3 D policy")
+    revisions.add_argument("--v4", action="store_true", help="Offline D + temporal candidate")
     p.add_argument("--cc", default="cc")
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(dir=args.out) as folder:
         tmp = Path(folder)
-        exe = compile_replay(tmp, args.weights, args.profiles, args.cc, args.revision_c, args.revision_d)
+        exe = compile_replay(tmp, args.weights, args.profiles, args.cc, args.revision_c, args.revision_d, v4=args.v4)
         result = evaluate(exe, args.manifest, tmp)
-    if args.revision_d:
+    if args.v4:
+        result["revision"] = "ae_v4_offline"
+    elif args.revision_d:
         result["revision"] = "D"
     elif args.revision_c:
         result["revision"] = "C"
