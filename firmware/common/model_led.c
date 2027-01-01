@@ -25,11 +25,12 @@ int of_model_led_reset(of_acoustic_detector *d, of_band_fit *fit,
     return 1;
 }
 
-int of_model_led_step(of_acoustic_detector *d, of_band_fit *fit,
+static int model_step(of_acoustic_detector *d, of_band_fit *fit,
                       const float reference[OF_BANDS], const of_features *f,
-                      of_detection *out, float *adjusted_mse)
+                      of_detection *out, float *adjusted_mse, float limit_db)
 {
     if (!d || !fit || !reference || !f || !out || !adjusted_mse) return 0;
+    (void)limit_db;
     *adjusted_mse = -1.f;
     if (!d->ready) {
         int collect = !d->failed && !d->settling_remaining;
@@ -39,9 +40,9 @@ int of_model_led_step(of_acoustic_detector *d, of_band_fit *fit,
         if (collect) (void)of_fit_step(fit, reference, f, 1);
 #ifdef OF_AE_V2
         if (d->ready && fit->phase == OF_FIT_READY) {
-            /* A low-level reference can have more level scatter. Keep
-               the 3 dB ceiling for louder phases, including printing. */
-            if (d->std_db > 3.f && d->mean_db >= -65.f) {
+            /* A low-level reference can have more level scatter. Boot keeps its
+               3 dB ceiling. Only a qualified operating fit can relax it. */
+            if (d->std_db > limit_db && d->mean_db >= -65.f) {
                 d->failure_reason = OF_CAL_UNSTABLE;
             } else if (fit->elevated > OF_FIT_WINDOWS/20U) {
                 d->failure_reason = OF_CAL_MODEL_MISMATCH;
@@ -84,3 +85,20 @@ int of_model_led_step(of_acoustic_detector *d, of_band_fit *fit,
     out->score = score;
     return 1;
 }
+
+int of_model_led_step(of_acoustic_detector *d, of_band_fit *fit,
+                      const float reference[OF_BANDS], const of_features *f,
+                      of_detection *out, float *adjusted_mse)
+{
+    return model_step(d, fit, reference, f, out, adjusted_mse, 3.f);
+}
+
+#ifdef OF_AE_V3_D
+int of_operating_step(of_acoustic_detector *d, of_band_fit *fit,
+                      const float reference[OF_BANDS], const of_features *f,
+                      of_detection *out, float *adjusted_mse, float limit_db)
+{
+    if (limit_db != 3.f && limit_db != 3.5f) return 0;
+    return model_step(d, fit, reference, f, out, adjusted_mse, limit_db);
+}
+#endif

@@ -155,7 +155,9 @@ int main(void)
         "{\"type\":\"boot\",\"v\":2,\"target\":\"NUCLEO-C5A3ZG\",\"mode\":\"%s\","
 #ifdef OF_AE_V3
         "\"decision\":\"ae_v3\","
-#ifdef OF_AE_V3_C
+#ifdef OF_AE_V3_D
+        "\"revision\":\"D\","
+#elif defined(OF_AE_V3_C)
         "\"revision\":\"C\","
 #endif
 #elif defined(OF_AE_V2)

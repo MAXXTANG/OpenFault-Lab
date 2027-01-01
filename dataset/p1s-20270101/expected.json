@@ -1,0 +1,170 @@
+{
+  "C-1-boot": {
+    "windows": 34634,
+    "verified_board": true,
+    "running": 0,
+    "alerts": 0,
+    "intervals": [
+      [
+        1481,
+        2260,
+        "idle",
+        "normal"
+      ],
+      [
+        2495,
+        4990,
+        "idle",
+        "normal"
+      ]
+    ]
+  },
+  "C-2-boot": {
+    "windows": 3911,
+    "verified_board": true,
+    "running": 0,
+    "alerts": 0,
+    "intervals": [
+      [
+        460,
+        1246,
+        "idle",
+        "normal"
+      ],
+      [
+        2339,
+        2572,
+        "idle",
+        "normal"
+      ],
+      [
+        3275,
+        3508,
+        "idle",
+        "normal"
+      ]
+    ]
+  },
+  "C-2-resumed": {
+    "windows": 58608,
+    "verified_board": false,
+    "running": 48672,
+    "alerts": 1527,
+    "intervals": [
+      [
+        10261,
+        57405,
+        "running",
+        "normal"
+      ],
+      [
+        57406,
+        58932,
+        "running",
+        "anomaly"
+      ],
+      [
+        58933,
+        63106,
+        "idle",
+        "normal"
+      ]
+    ]
+  },
+  "D-1-boot": {
+    "windows": 34634,
+    "verified_board": false,
+    "running": 13485,
+    "alerts": 260,
+    "intervals": [
+      [
+        1481,
+        2260,
+        "idle",
+        "normal"
+      ],
+      [
+        2495,
+        4990,
+        "idle",
+        "normal"
+      ],
+      [
+        16352,
+        29576,
+        "running",
+        "normal"
+      ],
+      [
+        29577,
+        29585,
+        "cooldown",
+        "calibrating"
+      ],
+      [
+        29586,
+        29845,
+        "running",
+        "anomaly"
+      ],
+      [
+        29846,
+        30469,
+        "idle",
+        "normal"
+      ]
+    ]
+  },
+  "D-2-boot": {
+    "windows": 3911,
+    "verified_board": false,
+    "running": 0,
+    "alerts": 0,
+    "intervals": [
+      [
+        460,
+        1246,
+        "idle",
+        "normal"
+      ],
+      [
+        2339,
+        2572,
+        "idle",
+        "normal"
+      ],
+      [
+        3275,
+        3508,
+        "idle",
+        "normal"
+      ]
+    ]
+  },
+  "D-2-resumed": {
+    "windows": 58608,
+    "verified_board": false,
+    "running": 47892,
+    "alerts": 747,
+    "intervals": [
+      [
+        10261,
+        57405,
+        "running",
+        "normal"
+      ],
+      [
+        57406,
+        58152,
+        "running",
+        "anomaly"
+      ],
+      [
+        58153,
+        63106,
+        "idle",
+        "normal"
+      ]
+    ]
+  }
+}

@@ -217,6 +217,22 @@ int main(void)
     CHECK(feed(ending, 1) && p.phase == OF_PHASE_IDLE && !p.alarm);
     CHECK(feed(run, 4U*78U) && p.phase == OF_PHASE_RUN && p.locked);
     CHECK(!memcmp(&p.fit, &frozen, sizeof(frozen)));
+#ifdef OF_AE_V3_D
+    /* An already latched alarm must not clear on two quiet blocks,
+       a flat gain shift, or missing samples. */
+    CHECK(reset() && feed(run, 538+78) && p.have_recent);
+    CHECK(feed(bad, 78) && p.alarm);
+    CHECK(feed(ending, 78*3) && p.alarm && !p.quiet_blocks);
+    of_features tail = ending;
+    tail.bands_dbfs[0] += 7.f;
+    CHECK(feed(tail, 78*2) && p.quiet_blocks == 2U && p.alarm);
+    of_features missing = tail;
+    missing.clipped_samples = 1;
+    CHECK(feed(missing, 78) && p.signal_lost && !p.quiet_blocks);
+    CHECK(feed(tail, 78*3-1) && p.alarm && p.quiet_blocks == 2U);
+    CHECK(feed(tail, 1) && p.phase == OF_PHASE_IDLE && !p.have_recent);
+    CHECK(feed(run, 4*78) && p.locked && p.phase == OF_PHASE_RUN);
+#endif
     profiles[1] = old;
     base.failed = 1;
     base.failure_reason = OF_CAL_UNSTABLE;

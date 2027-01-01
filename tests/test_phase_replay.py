@@ -110,6 +110,11 @@ class PhaseReplay(unittest.TestCase):
             validate(dict(boot, revision="C", decision="ae_v2"), "microphone")
         with self.assertRaisesRegex(ValueError, "revision"):
             run(exe, self.journal, self.root/"wrong", verify=True, revision_c=True)
+        self.assertEqual(validate(dict(boot, revision="D"), "microphone"), "boot")
+        with self.assertRaises(ValueError):
+            validate(dict(boot, revision="E"), "microphone")
+        with self.assertRaisesRegex(ValueError, "revision"):
+            run(exe, self.journal, self.root/"wrong-d", verify=True, revision_d=True)
         checked = run(exe, self.journal, self.root/"checked", verify=True)
         self.assertEqual(checked["states"], res["states"])
         self.assertEqual(checked["comparison"], c)

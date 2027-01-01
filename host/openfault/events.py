@@ -34,7 +34,7 @@ def validate(event, source, allow_raw=False):
         if kind == "boot" and event.get("v") == 2:
             fields = set(event)
             if "revision" in fields:
-                if event.get("decision") != "ae_v3" or event["revision"] != "C":
+                if event.get("decision") != "ae_v3" or event["revision"] not in ("C", "D"):
                     raise ValueError("Invalid phase revision")
                 fields.remove("revision")
             if fields not in (BOOT_V2, BOOT_V2 | {"decision"}) or type(event["v"]) is not int:

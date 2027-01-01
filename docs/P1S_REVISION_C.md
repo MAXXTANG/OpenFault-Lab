@@ -1,6 +1,6 @@
 # Revision C · first complete P1S print
 
-**Prepared, not run.** Use an independent ordinary print to test startup, sustained monitoring, finishing and return to idle. Preserve the [January bench result](VALIDATION.md#revision-c-single-sram-bench-trial) as a separate session. Do not train on this job before evaluation.
+**Executed January 1, 2027.** See [the two results](VALIDATION.md) and [D replay](P1S_REVISION_D.md). This is the original protocol. Use an independent ordinary print to test startup, sustained monitoring, finishing and return to idle. Preserve the [January bench result](VALIDATION.md#revision-c-single-sram-bench-trial) as a separate session. Do not train on this job before evaluation.
 
 ## Before printing
 

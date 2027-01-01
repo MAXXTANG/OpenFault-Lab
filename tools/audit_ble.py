@@ -47,8 +47,8 @@ def align_boot(reference, event, last, last_time):
     raise ValueError("BLE outside USB reference")
 
 
-def audit(usb, wireless, from_boot=False, revision_c=False):
-    if revision_c and not from_boot:
+def audit(usb, wireless, from_boot=False, revision_c=False, revision_d=False):
+    if (revision_c or revision_d) and not from_boot:
         raise ValueError("Revision check requires USB from boot")
     reference = {}
     health = {}
@@ -61,7 +61,7 @@ def audit(usb, wireless, from_boot=False, revision_c=False):
                     health.clear()
                     health.update(item)
                 yield line
-        stream = records(observe(), verify=True, revision_c=revision_c)
+        stream = records(observe(), verify=True, revision_c=revision_c, revision_d=revision_d)
     else:
         for row, _ in records(usb, verify=False):
             seq = row["seq"] & 65535
@@ -128,11 +128,13 @@ if __name__ == "__main__":
     parser.add_argument("--ble", type=Path, required=True)
     parser.add_argument("--from-boot", action="store_true",
                         help="Stream a single early native BLE subscription and USB from boot through disconnect")
-    parser.add_argument("--revision-c", action="store_true", help="Require the C boot tag with --from-boot")
+    revisions = parser.add_mutually_exclusive_group()
+    revisions.add_argument("--revision-c", action="store_true", help="Require the C boot tag with --from-boot")
+    revisions.add_argument("--revision-d", action="store_true", help="Require the D boot tag with --from-boot")
     args = parser.parse_args()
-    if args.revision_c and not args.from_boot:
-        parser.error("--revision-c requires --from-boot")
+    if (args.revision_c or args.revision_d) and not args.from_boot:
+        parser.error("Revision C/D requires --from-boot")
     with args.usb.open() as u, args.ble.open() as b:
-        result = audit(u, b, args.from_boot, args.revision_c)
+        result = audit(u, b, args.from_boot, args.revision_c, args.revision_d)
     print(json.dumps(result))
     raise SystemExit(0 if result["contiguous_match"] else 1)

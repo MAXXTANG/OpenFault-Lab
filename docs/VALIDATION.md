@@ -1,5 +1,29 @@
 # Validation status
 
+## Revision D · offline regression and SRAM build, January 1, 2027
+
+[Results, decisions, commands and remaining limitations](P1S_REVISION_D.md).
+Ran `python3 tools/p1s_regression.py --out outputs/m13-retry/p1s`.
+C verification from boot passed on both initial segments. Fresh-start
+D on the resumed stream shortened the alert by 780 windows but retained
+the alert. This is development data. No board access or new recording.
+
+Native Debug and ASan/UBSan builds each passed 36/36 with CMake 4.1.2
+and `ctest --test-dir build/d-host --output-on-failure` or `build/d-san`
+(C flags `-fsanitize=address,undefined -fno-omit-frame-pointer`).
+`tools/phase_regression.py --revision-d` with the archived headers and
+local `outputs/m5_run_01/final/suite.json` passed 28 legacy cases.
+The two separate December 31 fallback replays with `tools/phase_replay.py
+--revision-d` gave 34 and 708 alert windows versus C's 34 and 942.
+An earlier experiment permitting 3.5 dB on attempt one changed 34 to 37.
+Restricting relaxation to retries restored the original coverage and count.
+
+Arm GNU 14.3.Rel1 produced an SRAM image with the D boot tag, 35,464
+bytes in the code region and 64,328 bytes in the data region. The linker
+emitted newlib syscall stub warnings. No hardware acceptance is implied.
+Local ELF SHA-256
+`12baffa16a1f273e75df34a520ce8915ac5ff7ad0b9fabb9304ed8694dcb5ff6`.
+
 ## Revision C · completed P1S job with interrupted transport, January 1, 2027
 
 **Operational coverage observed. End-of-job suppression and uninterrupted

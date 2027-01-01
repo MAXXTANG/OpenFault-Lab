@@ -24,6 +24,10 @@ typedef struct {
     uint32_t falling_bits, deep_bits, quiet_bits, rising_bits;
 #ifdef OF_AE_V3_C
     unsigned stop_blocks;
+#ifdef OF_AE_V3_D
+    unsigned quiet_blocks, have_recent;
+    int16_t recent[OF_PHASE_DIM];
+#endif
 #endif
     unsigned cooldown_age, quiet_streak, confirmed;
     int16_t running_level;

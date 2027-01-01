@@ -84,12 +84,38 @@ static int observe(of_phase_detector *p, const of_profile *profiles, size_t coun
     of_sound label = OF_SOUND_UNKNOWN;
 #ifdef OF_AE_V3_C
     int stop = 0;
+#ifdef OF_AE_V3_D
+    int quiet_tail = 0;
+#endif
 #endif
     if (p->invalid <= 3U) {
         int16_t v[OF_PHASE_DIM];
         for (unsigned i = 0; i < OF_PHASE_DIM; ++i)
             v[i] = middle(p->samples[i], p->n-p->invalid);
         label = of_phase_nearest(profiles, count, v);
+#ifdef OF_AE_V3_D
+        /* Compare five-second medians with a prior normal block. A frozen
+           first-layer fit alone may not represent the final layers. */
+        if (p->phase == OF_PHASE_RUN && p->locked && !p->invalid) {
+            if (!p->alarm && !p->signal_lost && v[0] >= p->running_level - 300) {
+                memcpy(p->recent, v, sizeof(p->recent));
+                p->have_recent = 1;
+            }
+            if (p->have_recent && label != OF_SOUND_RUN &&
+                v[0] <= p->recent[0] - 900 && near_idle(profiles, count, v, 500)) {
+                unsigned down = 0, upper = 0;
+                int low = INT_MAX, high = INT_MIN;
+                for (unsigned i = 1; i < OF_PHASE_DIM; ++i) {
+                    int drop = p->recent[i] - v[i];
+                    if (drop < low) low = drop;
+                    if (drop > high) high = drop;
+                    if (drop >= 400) ++down;
+                    if (i >= 9U && drop >= 800) ++upper;
+                }
+                quiet_tail = down >= 9U && upper >= 2U && low > -800 && high - low >= 600;
+            }
+        }
+#endif
 #ifdef OF_AE_V3_C
         /* An already armed detector may see a sustained quiet transition
            instead of an exact idle match. Preserve the original votes. */
@@ -103,6 +129,11 @@ static int observe(of_phase_detector *p, const of_profile *profiles, size_t coun
     }
 #ifdef OF_AE_V3_C
     p->stop_blocks = stop ? p->stop_blocks + 1U : 0U;
+#endif
+#ifdef OF_AE_V3_D
+    /* A broadband fall with a changed spectrum must persist for three
+       full blocks. Never count missing samples or a uniform gain step. */
+    p->quiet_blocks = quiet_tail ? p->quiet_blocks + 1U : 0U;
 #endif
     p->n = p->invalid = 0;
     if (label != p->last) p->same = 0;
@@ -129,6 +160,9 @@ static void clear_alarm(of_phase_detector *p)
 
 static void enter_idle(of_phase_detector *p)
 {
+#ifdef OF_AE_V3_D
+    p->have_recent = p->quiet_blocks = 0;
+#endif
     p->phase = OF_PHASE_IDLE;
     p->pending = p->attempts = p->retry_wait = 0;
     p->idle_high = p->idle_persistent = 0;
@@ -147,6 +181,13 @@ static int next_block(of_phase_detector *p, const of_audio_model *model)
 {
     if (p->phase == OF_PHASE_COOLDOWN) return 1;
 #ifdef OF_AE_V3_C
+#ifdef OF_AE_V3_D
+    if (p->quiet_blocks >= 3U) {
+        p->quiet_blocks = p->stop_blocks = 0;
+        enter_idle(p);
+        return 1;
+    }
+#endif
     if (p->stop_blocks >= 6U) {
         p->stop_blocks = 0;
         enter_idle(p);
@@ -331,12 +372,20 @@ int of_phase_step(of_phase_detector *p, const of_profile *profiles, size_t count
     if (p->phase == OF_PHASE_LEARN) {
         of_detection ignored;
         float mse;
+        float limit = 3.f;
+#ifdef OF_AE_V3_D
+        /* On retries require all five votes before allowing more scatter.
+           The independent score and holdout gates are unchanged. */
+        if (p->attempts >= 2U && p->learning_run >= 5U) limit = 3.5f;
+        if (!of_operating_step(&p->candidate, &p->fit, reference, f, &ignored, &mse, limit)) return 0;
+#else
         if (!of_model_led_step(&p->candidate, &p->fit, reference, f, &ignored, &mse)) return 0;
+#endif
         if (!usable || p->candidate.failed) reject_candidate(p);
         else if (p->candidate.ready) {
             /* Five complete votes fit in the learning period. A fourth
                positive vote is still mandatory in the independent check. */
-            if (p->learning_run < 3U || p->candidate.std_db > 3.f) reject_candidate(p);
+            if (p->learning_run < 3U || p->candidate.std_db > limit) reject_candidate(p);
             else start_check(p);
         }
     } else if (p->phase == OF_PHASE_CHECK || p->phase == OF_PHASE_RUN ||

@@ -24,4 +24,9 @@ int of_model_led_reset(of_acoustic_detector *d, of_band_fit *fit,
 int of_model_led_step(of_acoustic_detector *d, of_band_fit *fit,
                       const float reference[OF_BANDS], const of_features *f,
                       of_detection *out, float *adjusted_mse);
+#ifdef OF_AE_V3_D
+int of_operating_step(of_acoustic_detector *d, of_band_fit *fit,
+                      const float reference[OF_BANDS], const of_features *f,
+                      of_detection *out, float *adjusted_mse, float limit_db);
+#endif
 #endif
