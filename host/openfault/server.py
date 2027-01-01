@@ -5,9 +5,9 @@ from pathlib import Path
 import secrets
 
 
-def make_server(session, port=8765):
+def make_server(session, port=8765, *, assets=None):
     token = secrets.token_hex(24)
-    assets = Path(__file__).parent/"web"
+    assets = assets or Path(__file__).parent/"web"
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -19,9 +19,12 @@ def make_server(session, port=8765):
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
             self.end_headers(); self.wfile.write(payload)
 
         def do_GET(self):
+            if self.headers.get("Host") not in (f"127.0.0.1:{self.server.server_port}", f"localhost:{self.server.server_port}"):
+                self.send(403, b'{}'); return
             if self.path == "/api/state":
                 value = session.snapshot()
                 value["marker_token"] = token

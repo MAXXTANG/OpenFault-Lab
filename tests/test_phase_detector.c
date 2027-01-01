@@ -201,6 +201,30 @@ int main(void)
     CHECK(!p.locked && p.phase == OF_PHASE_UNCERTAIN);
     CHECK(reset() && feed(quiet, 468) && feed(run, 234));
     CHECK(feed(prep, 78U*3) && !p.locked && p.phase != OF_PHASE_RUN);
+#ifdef OF_AE_V3_C
+    /* Make the quiet sound closer to a transition than idle. An existing
+       alert must survive an interrupted quiet streak and short pauses. */
+    of_profile old = profiles[1];
+    of_features ending = sound(-68);
+    for (unsigned j = 0; j < OF_PHASE_DIM; ++j)
+        profiles[1].center[j] = (int16_t)(profiles[0].center[j]+200);
+    CHECK(reset() && feed(run, 538) && p.locked);
+    frozen = p.fit;
+    CHECK(feed(bad, 78) && p.alarm);
+    CHECK(feed(ending, 5U*78U) && p.alarm && p.stop_blocks == 5U);
+    CHECK(feed(bad, 78) && p.alarm && !p.stop_blocks);
+    CHECK(feed(ending, 6U*78U-1U) && p.alarm);
+    CHECK(feed(ending, 1) && p.phase == OF_PHASE_IDLE && !p.alarm);
+    CHECK(feed(run, 4U*78U) && p.phase == OF_PHASE_RUN && p.locked);
+    CHECK(!memcmp(&p.fit, &frozen, sizeof(frozen)));
+    profiles[1] = old;
+    base.failed = 1;
+    base.failure_reason = OF_CAL_UNSTABLE;
+    CHECK(!of_retry_due(&base, 2, 3230) && of_retry_due(&base, 2, 3231));
+    CHECK(!of_retry_due(&base, 3, 9999));
+    base.failure_reason = OF_CAL_NO_SIGNAL;
+    CHECK(!of_retry_due(&base, 2, 9999));
+#endif
     CHECK(check_cooldown(run, quiet) == 0);
     CHECK(check_qualification(run, quiet) == 0);
     CHECK(!of_phase_name((of_phase)999));

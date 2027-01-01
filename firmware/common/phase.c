@@ -82,15 +82,28 @@ static int observe(of_phase_detector *p, const of_profile *profiles, size_t coun
     }
     if (++p->n < OF_PHASE_BLOCK) return 0;
     of_sound label = OF_SOUND_UNKNOWN;
+#ifdef OF_AE_V3_C
+    int stop = 0;
+#endif
     if (p->invalid <= 3U) {
         int16_t v[OF_PHASE_DIM];
         for (unsigned i = 0; i < OF_PHASE_DIM; ++i)
             v[i] = middle(p->samples[i], p->n-p->invalid);
         label = of_phase_nearest(profiles, count, v);
+#ifdef OF_AE_V3_C
+        /* An already armed detector may see a sustained quiet transition
+           instead of an exact idle match. Preserve the original votes. */
+        stop = p->phase == OF_PHASE_RUN && p->locked && !p->invalid &&
+               label == OF_SOUND_TRANSITION && v[0] <= p->running_level - 900 &&
+               near_idle(profiles, count, v, 400);
+#endif
         if (!p->locked && label == OF_SOUND_RUN) p->running_level = v[0];
         if (p->locked && p->phase == OF_PHASE_IDLE && label != OF_SOUND_RUN &&
             near_idle(profiles, count, v, 400)) label = OF_SOUND_IDLE;
     }
+#ifdef OF_AE_V3_C
+    p->stop_blocks = stop ? p->stop_blocks + 1U : 0U;
+#endif
     p->n = p->invalid = 0;
     if (label != p->last) p->same = 0;
     if (p->same < 100U) ++p->same;
@@ -133,6 +146,13 @@ static void reject_candidate(of_phase_detector *p)
 static int next_block(of_phase_detector *p, const of_audio_model *model)
 {
     if (p->phase == OF_PHASE_COOLDOWN) return 1;
+#ifdef OF_AE_V3_C
+    if (p->stop_blocks >= 6U) {
+        p->stop_blocks = 0;
+        enter_idle(p);
+        return 1;
+    }
+#endif
     if (p->last == OF_SOUND_IDLE && p->same >= 3U) {
         if (p->phase != OF_PHASE_IDLE) enter_idle(p);
         return 1;

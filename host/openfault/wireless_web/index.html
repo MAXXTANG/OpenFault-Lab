@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenFault Lab · P1S 聲學監控</title>
+<link rel="stylesheet" href="/style.css">
+<header><nav>
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="9" fill="#0c766c"/><path d="M7 15v4m5-9v14m5-18v22m5-17v12m5-8v4" stroke="white" stroke-width="2.4" stroke-linecap="round"/></svg>OpenFault Lab</div>
+  <span class="divider"></span><span class="device">P1S &nbsp; / &nbsp; ae_v3 B</span>
+  <span class="push"></span><span id="mode" class="pill">連線中</span><span id="link" role="status">等待資料</span>
+</nav></header>
+<main>
+  <div class="row head"><div><h1>列印聲學監控</h1><p>ICS-43434 &nbsp; / &nbsp; STM32C5A3ZG &nbsp; / &nbsp; Proteus-IV <span id="date"></span></p></div>
+    <div class="row controls"><time id="time">00:00:00</time><button id="action" hidden></button></div>
+  </div>
+  <div id="notice" role="alert" hidden></div>
+  <div class="grid">
+    <section class="scope">
+      <div class="row"><h2>聲音強度 <small>RMS</small></h2><div id="ranges"><button data-range="15">15 秒</button><button data-range="30">30 秒</button><button data-range="60" class="on">60 秒</button></div></div>
+      <div class="read"><strong id="rms">—</strong> dBFS <span id="peak"></span></div>
+      <canvas id="graph" aria-label="過去一分鐘的聲音強度"></canvas>
+    </section>
+    <section class="decision">
+      <div class="row"><h2>模型判斷</h2><span class="pill" id="led">—</span></div>
+      <h3 id="verdict">等待資料</h3><p id="interpret"></p>
+      <div class="row"><label for="cal">開機校正</label><b id="pct">—</b></div><progress id="cal" max="100" value="0"></progress>
+      <div class="row score"><span>偏離分數</span><strong id="score">—</strong></div>
+      <div class="row coverage"><span>已進入運轉監測的資料</span><b id="coverage">—</b></div>
+      <small>燈號為板端指令。聲音偏離需另行確認原因。</small>
+    </section>
+    <section><div class="row"><h2>12 頻帶能量</h2><small>中心頻率 Hz &nbsp; / &nbsp; dBFS</small></div><div id="bands"></div></section>
+    <section><div class="row"><h2>無線傳輸</h2><small id="segment">BLE</small></div>
+      <dl id="stats"></dl><small>缺號只計算同段內序號差，斷線期間另計。</small></section>
+    <section class="journal"><div class="row"><h2>事件紀錄</h2><small id="journalNote"></small></div>
+      <div id="markers" hidden></div><div id="log"></div>
+    </section>
+  </div>
+  <footer>OpenFault Lab &nbsp; · &nbsp; 本機分析，僅接收聲學特徵。列印階段由觀察者標記，系統不控制印表機。</footer>
+</main>
+<script src="/app.js"></script>
+</html>

@@ -84,13 +84,16 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for key in ("manifest", "weights", "profiles", "out"):
         p.add_argument("--"+key, type=Path, required=True)
+    p.add_argument("--revision-c", action="store_true", help="Use experimental ae_v3 C policy")
     p.add_argument("--cc", default="cc")
     args = p.parse_args()
     args.out.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(dir=args.out) as folder:
         tmp = Path(folder)
-        exe = compile_replay(tmp, args.weights, args.profiles, args.cc)
+        exe = compile_replay(tmp, args.weights, args.profiles, args.cc, args.revision_c)
         result = evaluate(exe, args.manifest, tmp)
+    if args.revision_c:
+        result["revision"] = "C"
     result["inputs"] = {k: digest(getattr(args, k)) for k in ("manifest", "weights", "profiles")}
     (args.out / "summary.json").write_text(json.dumps(result, indent=2)+"\n")
     print(json.dumps(dict(groups=result["groups"], failures=result["failures"])))

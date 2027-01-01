@@ -60,6 +60,7 @@ class BandReplay:
         self.max_error = 0.
         self.auto = False
         self.policy = None
+        self.revision_c = False
         self.retries = 0
         self.decisions = self.alarms = self.recoveries = self.summaries = 0
         self.max_decision_error = 0.
@@ -71,6 +72,7 @@ class BandReplay:
         # A reset may be interposed between a feature and its delayed report.
         self.requested = requested and not self.auto
         self.phase = "collecting" if self.auto else "idle"
+        self.failure_reason = None
         self.age = self.streak = 0
         self.alarm = self.confirmed = False
         self.collection = []
@@ -141,6 +143,7 @@ class BandReplay:
     def consume(self, kind, event):
         if kind == "boot":
             self.policy = event.get("decision")
+            self.revision_c = self.policy == "ae_v3" and event.get("revision") == "C"
             self.auto = self.policy in ("ae_v1", "ae_v2", "ae_v3")
             if self.auto and (event["enter_milli"], event["exit_milli"], event["enter_windows"],
                               event["exit_windows"]) != (3000, 1500, 3, 8):
@@ -148,8 +151,11 @@ class BandReplay:
         if kind in ("boot", "calibration_reset"):
             if event.get("reason") == "auto_retry":
                 self.retries += 1
+                delayed = (self.retries == 3 and self.revision_c and
+                           self.failure_reason == "unstable_baseline")
                 if (self.policy not in ("ae_v2", "ae_v3") or self.phase != "rejected" or
-                        not self.confirmed or self.age != 492 or self.retries > 2):
+                        not self.confirmed or self.age != (3691 if delayed else 492) or
+                        (self.retries > 2 and not delayed)):
                     self.issues.add("unexpected_auto_retry")
             else:
                 self.retries = 0
@@ -159,6 +165,7 @@ class BandReplay:
             if not on_time:
                 self.issues.add("auto_summary_timing")
             self.confirmed = True
+            self.failure_reason = event.get("reason")
             self.summaries += 1
             if ("fit_high" in event) != (self.policy in ("ae_v2", "ae_v3")):
                 self.issues.add("reference_schema_mismatch")

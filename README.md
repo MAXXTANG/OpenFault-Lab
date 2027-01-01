@@ -4,6 +4,18 @@ OpenFault Lab learns the sound of one repeatable operating phase and flags chang
 
 **[Start with the P1S placement and calibration guide](docs/P1S_QUICKSTART.md)** · [Six-wire pinout](docs/ACOUSTIC_MVP.md#wiring) · [Validation evidence](docs/VALIDATION.md)
 
+## ae_v3 C checkpoint · January 1, 2027
+
+**One SRAM bench run passed capture and replay checks. A complete P1S print remains untested on C.** The optional Proteus-IV carries summaries to the Mac. USB remains the reference. B is the default policy. Use [the revision C flag](docs/AE_V3.md#experimental-revision-c) for the candidate.
+
+| Evidence | Result | Unresolved |
+| --- | --- | --- |
+| [C5 bench](docs/VALIDATION.md#revision-c-single-sram-bench-trial) | First short retry passed. Idle at 67.115 s. All 6,960 USB decisions matched native replay. | No running decisions. Delayed retry and physical LEDs unverified. |
+| [Wireless bench](docs/BLE.md) | 6,820 consecutive BLE notifications in 437.58 s matched USB within encoding tolerances. | 6,821 module confirmations. One unmatched acceptance. No long-print reliability claim. |
+| [Earlier print replay](docs/VALIDATION.md#revision-c-offline-candidate) | C reached idle 20.758 s after observed completion. Alert windows fell from 4,675 to 323 in the next five minutes. | Development data. The alert began before completion and lasted about 60 s. No labeled fault accuracy. |
+
+[Next full-print protocol](docs/P1S_REVISION_C.md) · [Bench counts](docs/validation/ae_v3_c_bench_20270101.csv)
+
 ## ae_v3 B revision · December 30, 2026
 
 **Offline regression passed. A trial on the C5 with a different print is next.** The [acoustic phase detector](docs/AE_V3.md) can retry a rejected operating reference after the sound stabilizes. It keeps the accepted reference fixed. When several bands fall together, it checks for idle before deciding whether to alert.
@@ -20,6 +32,8 @@ The last 40.94 s became 36.45 s of blue confirmation followed by 4.49 s of green
 [Validation and limitations](docs/VALIDATION.md#ae_v3-b-revision) · [28 paired results (CSV)](docs/validation/ae_v3_b_2026-12-30.csv) · [How to read the results and test the next print](docs/AE_V3.md#testing-the-b-revision)
 
 ## Single-microphone target
+
+[Mac wireless dashboard and long-print procedure](docs/BLE.md#mac-wireless-dashboard) · During a [P1S print](docs/VALIDATION.md#standalone-mac-dashboard), OpenFaultBLE received 1,449 consecutive acoustic summaries directly from the Proteus-IV. All matched USB within encoding tolerances. The module confirmed 1,450 submissions. The trial ended during operating reference acquisition, before any operating decisions.
 
 [Hardware and optional C5 model](docs/C5_AUDIO_PLAN.md) · [Printer observations and reference repositories](docs/PRINT_CONTEXT.md)
 

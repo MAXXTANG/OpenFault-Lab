@@ -22,6 +22,9 @@ typedef struct {
     unsigned holdout, high, idle_high, idle_persistent;
     uint32_t enter_bits, exit_bits;
     uint32_t falling_bits, deep_bits, quiet_bits, rising_bits;
+#ifdef OF_AE_V3_C
+    unsigned stop_blocks;
+#endif
     unsigned cooldown_age, quiet_streak, confirmed;
     int16_t running_level;
     int reached_quiet, abrupt;

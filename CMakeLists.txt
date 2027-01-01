@@ -114,7 +114,41 @@ if(NOT MSVC)
   target_link_libraries(test_phase_detector PRIVATE m)
 endif()
 add_test(NAME phase_detector_ae_v3 COMMAND test_phase_detector)
+add_executable(test_phase_c tests/test_phase_detector.c firmware/common/phase.c
+  firmware/common/model_led.c firmware/common/band_fit.c firmware/common/tiny_audio.c firmware/common/acoustic.c)
+target_compile_definitions(test_phase_c PRIVATE OF_MODEL_LED=1 OF_AE_V2=1 OF_AE_V3=1 OF_AE_V3_C=1)
+target_include_directories(test_phase_c PRIVATE firmware/common)
+target_compile_options(test_phase_c PRIVATE -Wall -Wextra -Werror -Wconversion)
+if(NOT MSVC)
+  target_link_libraries(test_phase_c PRIVATE m)
+endif()
+add_test(NAME phase_detector_ae_v3_c COMMAND test_phase_c)
 if(CMAKE_C_COMPILER_ID MATCHES "Clang|GNU")
   add_test(NAME phase_replay_ae_v3 COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_SOURCE_DIR}/tests/test_phase_replay.py" "${CMAKE_C_COMPILER}")
 endif()
+
+add_executable(test_ble tests/test_ble.c firmware/common/ble.c)
+target_link_libraries(test_ble PRIVATE openfault)
+target_compile_definitions(test_ble PRIVATE OF_MODEL_LED=1 OF_AE_V2=1 OF_AE_V3=1)
+target_compile_options(test_ble PRIVATE -Wall -Wextra -Werror -Wconversion)
+add_test(NAME proteus_iv_transport COMMAND test_ble)
+if(APPLE)
+  add_test(NAME proteus_iv_mac_decode COMMAND "${Python3_EXECUTABLE}"
+    "${CMAKE_SOURCE_DIR}/tests/test_ble_mac.py" "$<TARGET_FILE:test_ble>")
+endif()
+add_test(NAME proteus_iv_audit COMMAND "${Python3_EXECUTABLE}"
+  "${CMAKE_SOURCE_DIR}/tests/test_ble_audit.py")
+
+# Exercise the production adapter with deliberately delayed and absent UART acks.
+add_executable(test_ble_uart tests/test_ble_uart.c firmware/stm32c5/ble_uart.c firmware/common/ble.c)
+target_link_libraries(test_ble_uart PRIVATE openfault)
+target_include_directories(test_ble_uart PRIVATE tests/uart_stub firmware/stm32c5)
+target_compile_definitions(test_ble_uart PRIVATE OF_MODEL_LED=1 OF_AE_V2=1 OF_AE_V3=1)
+target_compile_options(test_ble_uart PRIVATE -Wall -Wextra -Werror -Wconversion)
+foreach(scenario IN ITEMS disabled no_tx_ack no_rx_ack ready)
+  add_test(NAME proteus_uart_${scenario} COMMAND test_ble_uart ${scenario})
+endforeach()
+
+add_test(NAME wireless_dashboard COMMAND "${Python3_EXECUTABLE}"
+  "${CMAKE_SOURCE_DIR}/tests/test_wireless.py")

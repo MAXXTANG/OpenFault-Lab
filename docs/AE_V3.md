@@ -2,6 +2,34 @@
 
 This experimental policy uses the existing ICS-43434, the C5 and the same 12 → 6 → 12 autoencoder. It requires a trusted local profile export and the corresponding network header. The [B revision replay log](VALIDATION.md#ae_v3-b-revision) distinguishes simulated starts, physical telemetry and injected features. No printer connection is needed by the firmware.
 
+## Experimental revision C
+
+Use the same weights and profiles as B. Pass `--revision-c` explicitly to
+`tools/phase_replay.py`, `tools/phase_regression.py` or the ae_v3 SRAM
+build below. Omit the flag to retain B. C reports `"revision":"C"` in
+the USB boot event. Verification requires the corresponding revision.
+BLE packets have no revision tag. Associate the ELF hash or USB boot
+event with each wireless session.
+
+- Keep the two short boot retries. If the third attempt ends with an
+  unstable baseline, wait another 3,231 complete windows and try **once**
+  more. At 15,957 Hz, 3 × 460 + 2 × 32 + 3,231 = 4,675 windows, about
+  five minutes from the initial start. B1 begins a new cycle. No new
+  automatic retry is available for silence or a model mismatch.
+- In locked running mode, six consecutive clean 78-window blocks can
+  return to idle even if an alert already exists. Each must vote
+  transition, have a median at least 9 dB below the running reference,
+  and be within the existing 4 dB idle proximity limits. A different
+  vote or an invalid sample breaks this additional streak. Normal B
+  paths remain available. The operating fit stays frozen. Keep prior
+  alerts in the host journal.
+- A quiet pause or unexpected stop may also qualify. Validate both
+  against a new print before treating this as reliable recovery.
+  Do not use this result to control the machine.
+
+See [replay results](VALIDATION.md#revision-c-offline-candidate).
+The following B sections document the default policy.
+
 ## Testing the B revision
 
 The [paired results](validation/ae_v3_b_2026-12-30.csv) compare the previous and revised policies with the same network, eleven profiles and input boundaries. The [validation record](VALIDATION.md#ae_v3-b-revision) covers the separate synthetic stress checks and the RAM image hash. Short commit IDs in the experiment log identify local development revisions. The [public code snapshot](https://github.com/MAXXTANG/OpenFault-Lab/commit/1e04ba0c4638a0e2bae319b826d628845bd9da4b) has the same tracked files as the tested local revision `28161da`.

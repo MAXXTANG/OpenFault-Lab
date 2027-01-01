@@ -315,6 +315,24 @@ class TestShadow(unittest.TestCase):
             self.assertEqual("unexpected_auto_retry" in h.issues, retry==2)
             self.assertEqual((h.age, h.phase, h.collection), (0, "collecting", []))
 
+    def test_delayed_retry_requires_c_and_unstable_summary(self):
+        from band_replay import BandReplay
+        for revision, reason, age, valid in [
+            ("C", "unstable_baseline", 3691, True),
+            ("C", "unstable_baseline", 3690, False),
+            ("C", "no_signal", 3691, False),
+            (None, "unstable_baseline", 3691, False),
+        ]:
+            h = BandReplay(MODEL, [-60.]*12)
+            h.consume("boot", dict(decision="ae_v3", revision=revision, enter_milli=3000,
+                                   exit_milli=1500, enter_windows=3, exit_windows=8))
+            h.retries, h.age = 2, 460
+            h.consume("calibration_summary", dict(valid=False, reason=reason, seen=436,
+                                                  fit_high=-1, hf_comp=False))
+            h.age = age
+            h.consume("calibration_reset", dict(reason="auto_retry"))
+            self.assertEqual("unexpected_auto_retry" not in h.issues, valid)
+
     def test_fit_rejection_and_retry(self):
         from band_replay import BandReplay
         fit = BandReplay(MODEL, [-60.]*12)

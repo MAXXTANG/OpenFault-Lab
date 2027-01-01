@@ -25,7 +25,13 @@ def main():
     parser.add_argument("--raw-bits", type=int, choices=(16, 24), default=24)
     parser.add_argument("--raw-baud", type=int, default=921600)
     parser.add_argument("--fresh", action="store_true")
+    parser.add_argument("--proteus-iv", action="store_true", help="Mirror ae_v3 summaries over BLE on USART3")
+    parser.add_argument("--revision-c", action="store_true", help="Experimental ae_v3 C in SRAM only")
     args = parser.parse_args()
+    if args.revision_c and not (args.ram and args.ae_v3):
+        parser.error("--revision-c requires --ram and --ae-v3")
+    if args.proteus_iv and not (args.ram and args.ae_v3):
+        parser.error("--proteus-iv requires --ram and --ae-v3")
     if args.ae_v3 and (args.ae_v2 or not args.model_led or not args.ae_v3.is_file()):
         parser.error("--ae-v3 requires --model-led and a local profiles header. Omit --ae-v2")
     if args.ae_v2 and not args.model_led:
@@ -52,6 +58,8 @@ def main():
                "-DOF_SHADOW_FAST="+("ON" if args.shadow_fast else "OFF"),
                "-DOF_BAND_FIT="+("ON" if args.band_fit else "OFF"),
                "-DOF_MODEL_LED="+("ON" if args.model_led else "OFF"),
+               "-DOF_PROTEUS_IV="+("ON" if args.proteus_iv else "OFF"),
+               "-DOF_AE_V3_C="+("ON" if args.revision_c else "OFF"),
                "-DOF_AE_V2="+("ON" if args.ae_v2 else "OFF"),
                "-DOF_PHASE_PROFILES:FILEPATH="+(str(args.ae_v3.resolve()) if args.ae_v3 else ""),
                "-DOF_AUDIO_MODEL:FILEPATH="+(str(args.audio_model.resolve()) if args.audio_model else ""),

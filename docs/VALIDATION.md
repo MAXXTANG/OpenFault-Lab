@@ -1,5 +1,172 @@
 # Validation status
 
+## Revision C single SRAM bench trial
+
+**January 1, 2027, 01:56–02:07 UTC+8.** Used the [revision C candidate](#revision-c-offline-candidate)
+from `9ddbad9`. The first ST-LINK backup read failed with USB I/O error
+before reset or SRAM loading. The initial reconnect returned a short
+response. A subsequent attach found 3.293 V and a halted core. The
+original program was resumed and verified. At 500 kHz SWD a complete
+read matched the reference. Both subsequent 1 MiB backups and the
+post-test read matched byte for byte. One 35,040-byte SRAM load was
+read back before execution. Afterward the original Flash vector and
+advancing tick were verified. No Flash programming occurred.
+
+- Boot reported ae_v3 revision C at 15,957 Hz. Initial calibration
+  rejected 22 high-score windows out of 420 (limit 21). The first
+  automatic short retry passed with seven. Normal idle began at
+  sequence 1037, uptime 67.115 s. USB yielded 6,960 complete windows
+  in 446.570 s plus four incomplete bytes at shutdown. No overruns
+  or clipped samples. Peak reported processing was 41 ms.
+- 4,597 idle, 952 startup, 787 transition and 624 uncertain windows.
+  No running decisions or acoustic alerts. The physical printer state
+  and LEDs were not independently observed. This does not validate
+  delayed retry, print completion, fault sensitivity or long-run BLE.
+- OpenFaultBLE delivered 6,820 consecutive notifications (58–6877)
+  spanning 437.580 s in one subscription. No mismatches or duplicate,
+  invalid or missing notifications within this span. The final radio
+  report counted 6,821 module confirmations, one more than notifications.
+  Its location and cause are unknown. No rejections or malformed frames.
+- The launcher's legacy post-run audit rejected the C boot tag after
+  restoration. The corrected offline command
+  `tools/audit_ble.py --from-boot --revision-c --usb "$USB" --ble "$BLE"`
+  passed on the same evidence. Independent
+  `tools/phase_replay.py --verify --revision-c --journal "$USB" --weights "$WEIGHTS" --profiles "$PROFILES" --out "$OUT"`
+  agreed on all 6,960 windows. Python 3.12.8 and CMake 4.1.2 native
+  `ctest --test-dir "$BUILD" -j2 --output-on-failure` passed 35/35,
+  including C boot tag matching and rejection of mismatched revisions.
+
+## Revision C offline candidate
+
+**December 31, 2026.** The two private USB segments below are development
+data. Both revisions used matching journal, weight and profile hashes.
+Each segment started with empty references. No printer state or timestamps
+were supplied to the C detector. These results are offline replays,
+not new board measurements or a held-out estimate of fault accuracy.
+
+| Metric | B | C |
+| --- | ---: | ---: |
+| First segment, running windows out of 170,687 | 0 | 163,292 |
+| Second segment, alert windows after the observed completion out of 4,675 | 4,675 | 323 |
+| Second segment, idle windows in the same five minutes | 0 | 4,352 |
+
+C entered running at 12:14:47 in the first segment and retained the
+34-window alert of unknown origin at 13:13:42. On the second segment
+all predictions before the first completed observation matched B.
+The alert still started at 16:41:46.009. C returned to idle at
+16:42:46.459, 20.758 seconds after the first completed observation.
+The full alert lasted about 60.45 seconds. A real failure followed by
+a quiet stop could produce a similar recovery.
+
+Use the [existing ae_v3 workflow](AE_V3.md#experimental-revision-c) with
+`--revision-c`. Run `tools/phase_replay.py` separately on each segment and
+`tools/phase_regression.py` on the unchanged 28-case suite. All 13
+attachments and 15 overlapping restart probes passed the existing checks,
+including 98,628 and 54,408 running windows respectively. No alerts
+occurred in that older suite. Do not pool overlapping exposures.
+
+Python 3.12.8 and CMake 4.1.2. Native `cmake --build` and
+`ctest --test-dir "$BUILD" --output-on-failure -j2` passed 35/35
+in both the standard and `-fsanitize=address,undefined` builds.
+The new C fixture also checks an interrupted quiet streak, frozen fit,
+resumption, retry limits and no late retry on signal loss.
+
+The `tools/build_stm32.py` SRAM build with `--revision-c --proteus-iv`
+and Arm GCC 14.3.1 linked 35,040 bytes in the 64 KiB code region and
+64,288 bytes in the 192 KiB RAM region. ELF SHA-256
+`a78a076898519fe6bcd5a4c86772b6ee0c14a761644b5033c434ff40e4c6ca1a`.
+Radio timeout behavior is unchanged. Hardware timing, sustained BLE and
+recovery from real pauses remain unverified.
+
+## P1S long-run attempt and fallback
+
+**December 31, 2026, UTC+8.** The same placement was used for the mid-print attempt below. Bambu Studio showed 28%, layer 6/110 at the first paired observation. A single approved launch used the previous SRAM ELF (SHA-256 prefix `3ece09b5767e4a44`), dual backups and post-run verification. The test did not write Flash. No raw audio, printer commands or on-device training were involved.
+
+**Radio acceptance failed.** From 12:05:08 to 12:06:14, USB logged 1,024 consecutive feature windows and no overruns. The signed receiver delivered 799 matching notifications spanning sequences 50–960. All 112 gaps within that range agreed with changes in the firmware skip counter. The last health sample reported flags 31, 19,975 UART TX bytes, 798 positive module confirmations and no rejected or malformed messages. This is consistent with a pending request timing out. The cause of the absent confirmation is unknown. The supervisor ended the test on the radio fault. A module confirmation has no sequence number, so reopening the send gate after an arbitrary delay would risk misattribution. The two 1 MiB backups and final readback were identical. The original vector and advancing tick were verified.
+
+`tools/audit_ble.py` reported zero mismatches and a failed continuity check. With the same model and profiles, `tools/phase_replay.py --verify` agreed on all 1,024 windows. The detector never reached operating monitoring in this run (460 startup, 7 transition, 557 uncertain). The previous short test remains a separate trial.
+
+**USB-only fallback.** The first feature from the original Flash application arrived 39.087 seconds after the last SRAM feature. Each feature contained 12 bands from 1,024 samples at 15,957 Hz. All ae_v3 B results below are host computations from the USB feature stream. No model state or exposure was carried across a gap.
+
+- 12:06:53–15:09:26. 170,687 consecutive windows. From the first available feature, unmodified host replay stayed in startup. All three attempts exceeded the 3 dB spread limit (3.42, 3.50, 3.19 dB). In a separate exploratory run, a single simulated reset at 300 seconds from capture start yielded 163,292 running windows. One 34-window alert at 13:13:42–44 had no confirmed source. In 36 complete non-overlapping five-minute cold starts, 35 left startup and 26 reached running. These probes reuse the same material and do not add independent exposure.
+- At 15:09:26, macOS reported a disconnected serial device. The next capture started at 15:18:21 on the same probe. The last and next sequence numbers were 171133 and 179475. The 535.320-second interval omitted 8,341 windows. Advancing uptime was consistent with continued operation. No samples were imputed.
+
+- 15:18:21–16:47:38. 83,483 consecutive windows. The unmodified host model completed initial calibration, entered running at 15:20:06, then raised its first alert at 16:41:46 during the last layer. It remained in running and alert through the final feature. The two fallback captures had no reported overruns or clipped samples. The USB-only Flash decisions are separate from both host replays.
+
+**End of print.** Of 47 sampled Bambu Studio observations, the last finishing observation was 16:42:07 and the first completed observation was 16:42:25 (100%, 110/110). These bound an observed UI change, not a precise physical stop. The capture continued for 313.123 s after that observation. In the five minutes before and after the first completed observation, median RMS went from −54.25 to −68.58 dBFS. The second host replay reported 619/4,675 and 4,675/4,675 alert windows, respectively. The original Flash firmware also reported 4,675/4,675 alerts after completion. An instrumented native replay agreed on every second-segment state, phase and score. Among 59 whole 78-window blocks after completion within five minutes, 58 votes were transition and one unknown. No three consecutive idle votes occurred. The return-to-idle criterion was not met. This is a candidate end-of-print false alarm, not an identified mechanical fault. No labeled fault sensitivity or general false alarm rate can be inferred.
+
+**Reproduction.** Host tools at `a4ab2ab`, Python 3.12.8 and CMake 4.1.2. Run `tools/phase_replay.py --journal "$SEGMENT" --weights "$WEIGHTS" --profiles "$PROFILES" --out "$OUT"` once per fallback segment without `--verify`. Both independent unmodified replays agreed with the live host phases, states and scores on all 254,170 windows. The extra five-minute simulated reset is a separate experiment on the first fallback segment only. Native `cmake -S . -B "$BUILD" -DPython3_EXECUTABLE="$PWD/.venv/bin/python"`, `cmake --build "$BUILD" -j2` and `ctest --test-dir "$BUILD" --output-on-failure` passed 34/34. These cover the existing timeout latch, not radio recovery. Private observations, device logs, feature journals and local analysis remain outside version control.
+
+## Standalone Mac dashboard
+
+**December 31, 2026, 11:51–11:58 UTC+8.** The existing signed OpenFaultBLE app independently discovered the selected Proteus-IV twice. A subscription with the original USB-only Flash firmware produced a stale event and zero frames. That negative result was retained. The cause of the earlier missing scan callbacks remains unknown. The successful trial used the same signed app without rebuilding, a second receiver or any system permission changes by the operator running the test.
+
+**One mid-print RAM trial.** Bambu Studio showed printing at 26%, layer 6 of 110. The operator placed the ICS-43434 outside the rear enclosure about 5 cm away, outside direct airflow. This was a short observation of an ongoing job. No raw sound, printer commands, B1 operation or model updates were used. The [dashboard](BLE.md#mac-wireless-dashboard) received a separate observer marker for printing, linked to segment 1, sequence 118.
+
+| Check | Observation |
+| --- | --- |
+| Independent Mac receiver | Requested 90 s. The app logged 94.510 s from start to end. 1,449 valid notifications from sequence 29 to 1477 spanned 92.910 s at 15.585 per second. One subscription, zero duplicates, invalid frames, internal gaps or unexpected disconnects. |
+| USB comparison | 1,553 complete windows from boot, one partial line excluded at stop. Every received packet matched the corresponding USB window within wire tolerances. Peak differences were 0.50 dB RMS and 1.00 dB per band. |
+| Boundary accounting | A disconnected USB health report showed 1,450 module confirmations, 36,250 UART TX bytes, zero malformed frames and zero rejections. One confirmation had no matching notification, as in the earlier shared-receiver run. The location and cause of this discrepancy are unconfirmed. |
+| Automatic reference | 436 of 436 accepted at 30.027 s uptime, mean −52.25 dBFS, standard deviation 2.95 dB. No clipping or overruns. Peak reported inference 3.905 ms and loop 39.344 ms. |
+| Operating reference | Of 19 complete 78-window blocks, 7 voted running, 1 transition and 11 unknown. The first three successive running votes led to learning at sequence 1169, uptime 75.585 s. The trial ended before the new fit and holdout could finish. |
+| Actual coverage | BLE reported 431 startup, 319 transition, 390 uncertain and 309 learning windows. All reported LD3. Zero operating decisions were observed. No optical LED check, classifier accuracy, false alarm rate, recovery or sustained radio reliability is established. |
+
+The launcher used the [same checked SRAM image and backup procedure](#first-paired-ble-trial), with `tools/ble_dashboard.py --device "$BLE_ID" --seconds 90 --port 8787 --out "$SESSION" --exit-on-end`. Both 1 MiB backups and the post-test read were byte-identical to the original. Flash execution, vector and advancing tick were verified before releasing the board. The Flash firmware still has no BLE output.
+
+**Offline verification.** The short paired audit and [streaming audit](BLE.md#p1s-long-print-check) agreed on the received span. The model audit returned only `phase_replay_required`. The separate `tools/phase_replay.py --verify` check agreed on all 1,553 USB windows. The live page displayed changing bands, calibration and learning, and stored the printing marker. Local replay restored that marker and supported pause and resume. The local session is `m9_pair_01`. Device IDs and logs remain private.
+
+With Python 3.12.8, Swift 6.4.4 and CMake 4.1.2, `cmake --build` and `ctest --test-dir ... --output-on-failure` passed 34/34 in the native and ASan/UBSan builds. A separate accelerated test piped synthetic `test_ble --stream` packets into the signed app's `decode` path, assigned generated arrival times at 1,024 samples per 15,957 Hz window and fed the dashboard state and streaming audit. 448,791 packets (eight hours of data) crossed six 16-bit wraps with zero internal gaps or mismatches. The history remained bounded at 1,300 points. This exercise bypassed the physical radio, real-time scheduling, display and USB port.
+
+## First paired BLE trial
+
+**December 31, 2026, 11:05–11:07 UTC+8.** A separate shared-board diagnostic reported 100 successful UART queries out of 100 before handoff. OpenFault then executed the corrected [ae_v3 B plus Proteus-IV build](BLE.md) once from SRAM on a NUCLEO-C5A3ZG with an ICS-43434. The Mac received real acoustic features over BLE while recording a separate 230400 baud USB reference. No raw sound was captured. Printer state, microphone placement and lamp color had no independent labels.
+
+| Evidence | Result |
+| --- | --- |
+| USB from boot | 1,089 complete windows, sequences 0–1088 over 69.818 s. One boot, no gaps, clipping or overruns. The final incomplete serial line was excluded. |
+| Mac notifications | One subscription, 990 packets of 19 bytes from sequence 28 through 1017 over 63.463 s. Zero internal gaps, duplicate sequences, invalid CRCs or mismatches. Peak absolute deviations were 0.50 dB for RMS and 1.00 dB for bands after the encoding floor. |
+| Module accounting | Both post-disconnect health reports showed 991 confirmations, 24,775 UART TX bytes and zero rejections or malformed frames. The Mac observed one fewer packet than the module accepted. The difference lies outside the contiguous received span. The cause is unresolved. |
+| Automatic calibration | By 30.027 s of board uptime the fit had accepted 418 of 436 windows and excluded 18 outliers. No button or retry was needed. |
+| Decision coverage | 460 startup and 629 transition windows. All 13 complete five-second blocks matched the transition profiles. All 990 packets indicated LD3. The board never armed idle or running monitoring. This run cannot measure false alarms or detection accuracy. |
+| Timing and replay | 17 paired model reports. Peak reported inference 3.897 ms, full loop 39.380 ms, window budget 64.172 ms, zero reported late or skipped model evaluations. Native phase replay agreed on all 1,089 windows within the verifier tolerances. |
+
+**Receiver scope.** Two OpenFaultBLE launches logged start, end and summary without a scanning callback. The cause was unconfirmed. An existing signed Mac receiver for the shared module matched the service, name and previously recorded device prefix, subscribed to TX and logged notifications with monotonic arrival times. The OpenFault Swift decoder processed those bytes offline. The journal uses the observed subscription and arrival times. The receiver stopped intentionally. Standalone OpenFaultBLE discovery and subscription, reconnection, longer runs and a labeled P1S print remain open.
+
+**Reproduction and recovery.** Local session `m8_ble_01` used firmware revision `f372895`, ELF SHA-256 `3ece09b5767e4a4496370a686795e2b88690995926f6bc8518fc733f66b608a0`, Python 3.12.8, pyOCD 0.45.0 and Swift 6.4.4. The single-use bench launcher checked the board and running Flash image, verified two 1 MiB backups against the original and read back all 34,904 SRAM image bytes before execution. After the trial a third full Flash read matched byte for byte. The original Flash vector and advancing tick were verified before releasing the board. No Flash, option-byte, protection or module configuration writes were made. Backups, device identifiers and journals stay local.
+
+Offline checks with the same weights and profiles used the following commands. The shadow audit flagged only `phase_replay_required`, resolved by the separate verified replay. The paired audit covers the first through last received sequence. Compare module confirmations separately at both session boundaries.
+
+```sh
+.venv/bin/python tools/audit_ble.py --usb "$SESSION/usb.jsonl" --ble "$SESSION/ble.jsonl"
+.venv/bin/python tools/audit_shadow.py --input "$SESSION/usb.jsonl" --model "$BAND_DIR/model.json" \
+  --band-reference "$BAND_DIR/metrics.json" --min-seconds 60
+.venv/bin/python tools/phase_replay.py --journal "$SESSION/usb.jsonl" --verify \
+  --weights "$BAND_DIR/weights.h" --profiles "$NEW_EXPORT/profiles.h" --out "$NEW_REPLAY"
+```
+
+The Mac wrapper now fails if the manager never starts scanning. An offline test distinguishes that case from an empty scan and an empty receive session. With CMake 4.1.2, `cmake --build` and `ctest --test-dir ... --output-on-failure` passed 33/33 in both native and ASan/UBSan trees.
+
+## USART3 enable correction
+
+**December 31, 2026, UTC+8.** A second diagnostic on the shared board reported the expected 115200 baud configuration but UE clear, neither TEACK nor REACK asserted, no sampled TX/RX transitions and no receive interrupt. The earlier TC observation did not establish that any byte left the MCU. The shared-board operator reported the original Flash restored and verified. This separate UART check did not run the OpenFault BLE firmware.
+
+The first OpenFault adapter at `72a49be` had the same startup omission. In [STM32CubeC5 2.1.0](https://github.com/STMicroelectronics/stm32c5xx-drivers/blob/9cc83edc954b163ab86bf7e2f16a5356c2d38680/hal/stm32c5xx_hal_uart.c#L574-L597), configuration preserves the prior enable state. After peripheral reset the LL driver must explicitly enable USART3. The revised build checks UE and both ready flags before enabling interrupts. A five-millisecond startup timeout disables the port and reports a radio fault. The main loop also checks readiness before publishing.
+
+- Host simulation compiled the actual UART adapter against test-only HAL/LL stubs. Disabled UE, missing TX acknowledgement, missing RX acknowledgement, and delayed readiness with a complete synthetic transaction all failed against the previous adapter and passed against the revision. The tests include tick wrap and loss of enable during operation.
+- `cmake --build` and `ctest --test-dir ... --output-on-failure` passed 33/33 in each of the native and ASan/UBSan trees. Repeating the strict 28-case acoustic suite reproduced the B summary byte for byte.
+- With Arm GNU 14.3.Rel1 and the same model and profiles, two [RAM builds](BLE.md#build-without-accessing-hardware) matched. Binary SHA-256 `b60d59b07450a1b2efe32fa6b8866c2cd94342e8b33b0d757aa70820b0a13d9d`. Text 34,800 bytes, data 104 bytes, BSS 64,184 bytes. ELF inspection confirmed SRAM load ranges and handlers in vector slots 1 (reset), 66 (SPI3) and 69 (USART3). The build without BLE still matched the original B image.
+- **Pending on hardware.** Verify the corrected UART with valid module responses before the paired OpenFault USB and BLE trial. Use the corrected build instead of the earlier image below. No OpenFault hardware session was started during this correction.
+
+## Proteus-IV and Mac receiver
+
+**December 31, 2026, UTC+8.** [Build and receive procedure](BLE.md). The OpenFault work was offline. No Bluetooth manager, physical UART session, target reset or load was used by these tests. The first shared-board UART check observed TC and zero response bytes in 500 ms. See the [subsequent enable correction](#usart3-enable-correction) before selecting an image.
+
+- With Apple Clang 21.0.0, CMake 4.1.2, Python 3.12.8 and Swift 6.4.4, `cmake --build` and `ctest --test-dir ... --output-on-failure` passed 29/29 in both the native and ASan/UBSan trees. Sanitizers cover the native C targets. The tests exercise the radio gate, framing, corruption, late confirmation, sequence wrap, gaps, duplicates, segment boundaries, calibration errors and paired USB comparison. Swift decoding used synthetic notifications through the offline entry point.
+- `python tools/ble_mac.py build` compiled and ad-hoc signed the receiver and passed strict signature verification. In a local mirror of the C phase replay, the BLE serializer encoded 69,916 feature windows from the last P1S attachment. The signed receiver's `decode` mode consumed them via stdin. Sequence modulo 65536, phase, requested state and score agreed for every window. Maximum absolute errors were 0.50 dB for RMS and 1.00 dB for bands after applying the encoding floor. There were no saturated scores. This bypassed the UART, radio and Bluetooth callbacks. No wireless delivery rate was measured.
+- Repeating the strict 28-case B suite reproduced the previous JSON summary byte for byte. With Arm GNU 14.3.Rel1, STM32CubeC5 2.1.0 and the same model and profiles, two [RAM builds](BLE.md#build-without-accessing-hardware) including `--proteus-iv` produced the same binary, SHA-256 `8bb973bfc60b193dffd9f87dcad360b8adf4cb28222bdcb3c818b92984686935`. Text was 34,704 bytes, data 104 bytes and BSS 64,184 bytes. Without the switch the binary matched the previous B revision exactly.
+- Open checks include physical flow control, hardware timing and overruns, macOS permission and subscription, a paired USB/BLE run, link interruption and recovery. Verify actual LED behavior separately.
+
 ## ae_v3 B revision
 
 **December 30, 2026, UTC+8. Offline development only.** Compared the [revised B policy](AE_V3.md) with `dfb8f16` on the P1S job below. The network weights, eleven B profiles, ranges and gaps stayed fixed. The job informed both profile selection and policy changes. These are paired regression results on development data. The revision has no independent-job or hardware validation. No raw audio, target connection, reset, programming or printer action was needed.

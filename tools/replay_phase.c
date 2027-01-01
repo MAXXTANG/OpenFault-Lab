@@ -31,7 +31,7 @@ int main(void)
         int n = scanf("%d%" SCNu32 "%" SCNu32 "%d%" SCNu32, &manual, &seq, &ms, &rms, &f.clipped_samples);
         if (n == EOF) return ferror(stdin) ? 2 : 0;
         if (n != 5) return 2;
-        if (manual || (detector.failed && retries < 2U && since_failure >= 32U)) {
+        if (manual || of_retry_due(&detector, retries, since_failure)) {
             retries = manual ? 0U : retries+1U;
             since_failure = 0;
             if (!reset()) return 1;
@@ -46,7 +46,7 @@ int main(void)
         if (!of_model_led_step(&detector, &base, of_training_median, &f, &boot, &mse) ||
             !of_phase_step(&phase, of_profiles, sizeof(of_profiles)/sizeof(of_profiles[0]),
                            &of_local_model, of_training_median, &base, &f, &boot, &result)) return 3;
-        if (failed && since_failure < 32U) ++since_failure;
+        if (failed && since_failure < UINT32_MAX) ++since_failure;
         if (!of_format_event_v2(line, sizeof(line), seq, ms, 1, 15957, 0, &f, &result, &detector)
             || !of_phase_append(line, sizeof(line), &phase, &boot)) return 4;
         if (fputs(line, stdout) == EOF) return 5;

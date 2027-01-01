@@ -105,6 +105,11 @@ class PhaseReplay(unittest.TestCase):
             frames[i].update(json.loads(line), cal_target=436, cal_seen=min(436, max(0, i-23)),
                              cal_accepted=436 if i>=459 else 0, settling=i<23)
         write(self.journal, [boot]+frames)
+        self.assertEqual(validate(dict(boot, revision="C"), "microphone"), "boot")
+        with self.assertRaises(ValueError):
+            validate(dict(boot, revision="C", decision="ae_v2"), "microphone")
+        with self.assertRaisesRegex(ValueError, "revision"):
+            run(exe, self.journal, self.root/"wrong", verify=True, revision_c=True)
         checked = run(exe, self.journal, self.root/"checked", verify=True)
         self.assertEqual(checked["states"], res["states"])
         self.assertEqual(checked["comparison"], c)

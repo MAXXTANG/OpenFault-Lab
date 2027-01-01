@@ -16,6 +16,7 @@ CAL_FIELDS = {"type", "v", "seen", "accepted", "rejected_clipped", "rejected_out
 SHADOW_TIMES = ("dsp_us", "infer_us", "format_us", "tx_us", "loop_us")
 SHADOW_FIELDS = {"type", "feature_seq", "mse_milli", "valid", "skipped", "late", *SHADOW_TIMES}
 FIT_FIELDS = SHADOW_FIELDS | {"fit_state", "fit_milli"}
+RADIO_FIELDS = {"ble_flags", "ble_rx", "ble_tx", "ble_cnf", "ble_skip", "ble_bad", "ble_reject"}
 CONTROL_FIELDS = {"boot": {"type", "target", "mode", "sensors_connected", "sample_rate", "window", "raw_audio_storage"},
                   "calibration_reset": {"type"}, "error": {"type", "error"},
                   "health": {"type", "sample_rate_hz", "captured_windows", "processed_windows", "overruns", "process_ms_max"}}
@@ -31,7 +32,12 @@ def validate(event, source, allow_raw=False):
     if "type" in event:
         kind = event["type"]
         if kind == "boot" and event.get("v") == 2:
-            if set(event) not in (BOOT_V2, BOOT_V2 | {"decision"}) or type(event["v"]) is not int:
+            fields = set(event)
+            if "revision" in fields:
+                if event.get("decision") != "ae_v3" or event["revision"] != "C":
+                    raise ValueError("Invalid phase revision")
+                fields.remove("revision")
+            if fields not in (BOOT_V2, BOOT_V2 | {"decision"}) or type(event["v"]) is not int:
                 raise ValueError("Invalid v2 boot fields")
             if "decision" in event and (event["decision"] not in ("ae_v1", "ae_v2", "ae_v3") or source != "microphone" or
                                         event["raw_capture"] or event["sample_rate"] != 15957 or
@@ -98,6 +104,13 @@ def validate(event, source, allow_raw=False):
                     not integer(event["mean_dbfs_centi"], -16000, 0) or not integer(event["std_db_centi"], 0, 16000)):
                 raise ValueError("Inconsistent calibration summary")
             return kind
+        if kind == "health" and RADIO_FIELDS.intersection(event):
+            if (set(event) != CONTROL_FIELDS["health"] | RADIO_FIELDS
+                    or event.get("sample_rate_hz") != 15957
+                    or not integer(event["ble_flags"], 0, 63)
+                    or any(not integer(event[k], 0, 2**32-1) for k in RADIO_FIELDS)):
+                raise ValueError("Invalid Proteus-IV diagnostics")
+            event = {k: event[k] for k in CONTROL_FIELDS["health"]}
         if not isinstance(kind, str) or kind not in CONTROL_FIELDS or set(event)-CONTROL_FIELDS[kind]:
             raise ValueError("Unknown control event or unexpected fields")
         if kind == "boot":

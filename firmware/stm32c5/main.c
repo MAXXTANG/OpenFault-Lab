@@ -3,6 +3,9 @@
 #include "mx_usart2.h"
 #include "acoustic.h"
 #include "board.h"
+#ifdef OF_PROTEUS_IV
+#include "ble_uart.h"
+#endif
 #ifdef OF_AUDIO_SHADOW
 #include "tiny_audio.h"
 #include "of_model_weights.h"
@@ -152,6 +155,9 @@ int main(void)
         "{\"type\":\"boot\",\"v\":2,\"target\":\"NUCLEO-C5A3ZG\",\"mode\":\"%s\","
 #ifdef OF_AE_V3
         "\"decision\":\"ae_v3\","
+#ifdef OF_AE_V3_C
+        "\"revision\":\"C\","
+#endif
 #elif defined(OF_AE_V2)
         "\"decision\":\"ae_v2\","
 #elif defined(OF_MODEL_LED)
@@ -170,6 +176,9 @@ int main(void)
         lroundf(config.std_floor_db*100.0f), lroundf(config.enter_score*1000.0f),
         lroundf(config.exit_score*1000.0f), config.enter_windows, config.exit_windows);
     send_line(line);
+#ifdef OF_PROTEUS_IV
+    ble_uart_start();
+#endif
     uint32_t seq = 0, process_ms_max = 0;
 #ifdef OF_AE_V2
     uint32_t failure_seq = 0;
@@ -186,7 +195,7 @@ int main(void)
 #endif
 #ifdef OF_AE_V2
         int manual = board_calibration_released();
-        if (manual || (detector.failed && retries < 2U && seq - failure_seq >= 32U)) {
+        if (manual || of_retry_due(&detector, retries, seq - failure_seq)) {
             retries = manual ? 0U : retries + 1U;
 #else
         if (board_calibration_released()) {
@@ -291,6 +300,10 @@ int main(void)
                            &of_local_model, of_training_median, &band_fit, &f, &boot_result, &d))
             fail("phase_step");
         phase_led = d.state;
+#ifdef OF_PROTEUS_IV
+        ble_uart_publish(seq, &f, phase_detector.signal_lost ? OF_PHASE_SIGNAL : phase_detector.phase,
+                         d, &detector);
+#endif
 #endif
 #else
         /* The terminal RMS-fit window is excluded from the frequency reference. */
@@ -338,6 +351,9 @@ int main(void)
                 "{\"type\":\"health\",\"sample_rate_hz\":%" PRIu32 ",\"captured_windows\":%" PRIu32
                 ",\"processed_windows\":%" PRIu32 ",\"overruns\":%" PRIu32 ",\"process_ms_max\":%" PRIu32 "}\n",
                 sample_rate, microphone_windows(), seq, microphone_errors(), process_ms_max);
+#ifdef OF_PROTEUS_IV
+            if (!ble_uart_health(line, sizeof(line))) fail("ble_health");
+#endif
             send_line(line);
         }
 #ifdef OF_SHADOW_REPORT
