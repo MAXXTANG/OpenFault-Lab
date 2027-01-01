@@ -1,0 +1,347 @@
+{
+  "cases": {
+    "D-1-boot": {
+      "windows": 34634,
+      "running": 13485,
+      "normal_running": 13225,
+      "alert_windows": 260,
+      "episodes": 1,
+      "cooldown": 9,
+      "intervals": [
+        [
+          1481,
+          2260,
+          "idle",
+          "normal"
+        ],
+        [
+          2495,
+          4990,
+          "idle",
+          "normal"
+        ],
+        [
+          16352,
+          29576,
+          "running",
+          "normal"
+        ],
+        [
+          29577,
+          29585,
+          "cooldown",
+          "calibrating"
+        ],
+        [
+          29586,
+          29845,
+          "running",
+          "anomaly"
+        ],
+        [
+          29846,
+          30469,
+          "idle",
+          "normal"
+        ]
+      ]
+    },
+    "D-2-boot": {
+      "windows": 3911,
+      "running": 0,
+      "normal_running": 0,
+      "alert_windows": 0,
+      "episodes": 0,
+      "cooldown": 0,
+      "intervals": [
+        [
+          460,
+          1246,
+          "idle",
+          "normal"
+        ],
+        [
+          2339,
+          2572,
+          "idle",
+          "normal"
+        ],
+        [
+          3275,
+          3508,
+          "idle",
+          "normal"
+        ]
+      ]
+    },
+    "D-2-resumed": {
+      "windows": 58608,
+      "running": 47892,
+      "normal_running": 47145,
+      "alert_windows": 747,
+      "episodes": 1,
+      "cooldown": 0,
+      "intervals": [
+        [
+          10261,
+          57405,
+          "running",
+          "normal"
+        ],
+        [
+          57406,
+          58152,
+          "running",
+          "anomaly"
+        ],
+        [
+          58153,
+          63106,
+          "idle",
+          "normal"
+        ]
+      ]
+    },
+    "D-brief": {
+      "windows": 7661,
+      "running": 1899,
+      "normal_running": 1899,
+      "alert_windows": 0,
+      "episodes": 0,
+      "cooldown": 0,
+      "intervals": [
+        [
+          10261,
+          12159,
+          "running",
+          "normal"
+        ]
+      ]
+    },
+    "D-persistent": {
+      "windows": 7735,
+      "running": 1973,
+      "normal_running": 1902,
+      "alert_windows": 71,
+      "episodes": 1,
+      "cooldown": 0,
+      "intervals": [
+        [
+          10261,
+          12029,
+          "running",
+          "normal"
+        ],
+        [
+          12030,
+          12100,
+          "running",
+          "anomaly"
+        ],
+        [
+          12101,
+          12233,
+          "running",
+          "normal"
+        ]
+      ]
+    },
+    "D-during-finish": {
+      "windows": 53335,
+      "running": 47573,
+      "normal_running": 47145,
+      "alert_windows": 428,
+      "episodes": 1,
+      "cooldown": 0,
+      "intervals": [
+        [
+          10261,
+          57405,
+          "running",
+          "normal"
+        ],
+        [
+          57406,
+          57833,
+          "running",
+          "anomaly"
+        ]
+      ]
+    },
+    "v4-1-boot": {
+      "windows": 34634,
+      "running": 13485,
+      "normal_running": 13225,
+      "alert_windows": 260,
+      "episodes": 1,
+      "cooldown": 9,
+      "intervals": [
+        [
+          1481,
+          2260,
+          "idle",
+          "normal"
+        ],
+        [
+          2495,
+          4990,
+          "idle",
+          "normal"
+        ],
+        [
+          16352,
+          29576,
+          "running",
+          "normal"
+        ],
+        [
+          29577,
+          29585,
+          "cooldown",
+          "calibrating"
+        ],
+        [
+          29586,
+          29845,
+          "running",
+          "anomaly"
+        ],
+        [
+          29846,
+          30469,
+          "idle",
+          "normal"
+        ]
+      ]
+    },
+    "v4-2-boot": {
+      "windows": 3911,
+      "running": 0,
+      "normal_running": 0,
+      "alert_windows": 0,
+      "episodes": 0,
+      "cooldown": 0,
+      "intervals": [
+        [
+          460,
+          1246,
+          "idle",
+          "normal"
+        ],
+        [
+          2339,
+          2572,
+          "idle",
+          "normal"
+        ],
+        [
+          3275,
+          3508,
+          "idle",
+          "normal"
+        ]
+      ]
+    },
+    "v4-2-resumed": {
+      "windows": 58608,
+      "running": 47145,
+      "normal_running": 47145,
+      "alert_windows": 0,
+      "episodes": 0,
+      "cooldown": 747,
+      "intervals": [
+        [
+          10261,
+          57405,
+          "running",
+          "normal"
+        ],
+        [
+          57406,
+          58152,
+          "cooldown",
+          "calibrating"
+        ],
+        [
+          58153,
+          63106,
+          "idle",
+          "normal"
+        ]
+      ]
+    },
+    "v4-brief": {
+      "windows": 7661,
+      "running": 1899,
+      "normal_running": 1899,
+      "alert_windows": 0,
+      "episodes": 0,
+      "cooldown": 0,
+      "intervals": [
+        [
+          10261,
+          12159,
+          "running",
+          "normal"
+        ]
+      ]
+    },
+    "v4-persistent": {
+      "windows": 7735,
+      "running": 1973,
+      "normal_running": 1895,
+      "alert_windows": 78,
+      "episodes": 1,
+      "cooldown": 0,
+      "intervals": [
+        [
+          10261,
+          12022,
+          "running",
+          "normal"
+        ],
+        [
+          12023,
+          12100,
+          "running",
+          "anomaly"
+        ],
+        [
+          12101,
+          12233,
+          "running",
+          "normal"
+        ]
+      ]
+    },
+    "v4-during-finish": {
+      "windows": 53335,
+      "running": 47356,
+      "normal_running": 47145,
+      "alert_windows": 211,
+      "episodes": 1,
+      "cooldown": 217,
+      "intervals": [
+        [
+          10261,
+          57405,
+          "running",
+          "normal"
+        ],
+        [
+          57406,
+          57622,
+          "cooldown",
+          "calibrating"
+        ],
+        [
+          57623,
+          57833,
+          "running",
+          "anomaly"
+        ]
+      ]
+    }
+  },
+  "failures": []
+}

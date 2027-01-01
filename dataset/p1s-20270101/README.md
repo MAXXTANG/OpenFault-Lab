@@ -27,3 +27,11 @@ Job 2 showed filament change at 04:00:22.267 and completion at 04:01:00.585.
 No verified video timestamps. Studio data is excluded from inference.
 
 From this directory run `shasum -a 256 -c SHA256SUMS`.
+
+### ae_v4 A offline checkpoint
+
+Run `python3 tools/v4_regression.py --out outputs/m15-backup` from the repository
+root with a fresh output path. Compare its summary.json with expected-v4.json
+(byte-identical on the repeat run at e0c27bd, Python 3.12.8).
+See [validation and limits](../../docs/AE_V4_OFFLINE.md). These are development
+replays and synthetic controls, without any board measurements for v4.
