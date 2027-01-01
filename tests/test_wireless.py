@@ -75,6 +75,11 @@ class Dashboard(unittest.TestCase):
             thread.start()
             base = f"http://127.0.0.1:{http.server_port}"
             try:
+                with urlopen(base+"/", timeout=2) as response:
+                    page = response.read().decode()
+                self.assertIn("ae_v3", page)
+                self.assertNotIn("ae_v3 B", page)
+                self.assertNotIn("ae_v3 C", page)
                 with urlopen(base+"/api/state", timeout=2) as response:
                     state = json.load(response)
                 self.assertNotIn("private", state["packet"])

@@ -1,5 +1,19 @@
 # Validation status
 
+## Full-print preparation, January 1, 2027
+
+The wireless dashboard now shows the model family only. The BLE payload
+does not identify revision B or C. Check the USB boot tag before scoring.
+Python 3.12.8 and CMake 4.1.2 native tests include a loopback HTTP check
+that the dashboard does not assume either revision.
+
+A private offline rehearsal used recorded feature inputs, a simulated
+clock and a substitute BLE receiver. A normal stop kept USB through
+disconnected health. A simulated radio fault failed wireless acceptance
+while USB continued through the 310-second hold. An unrelated or stale
+completion and 100% while printing did not start the hold. These checks
+do not establish live reconnection or printer performance.
+
 ## Revision C single SRAM bench trial
 
 **January 1, 2027, 01:56–02:07 UTC+8.** Used the [revision C candidate](#revision-c-offline-candidate)
