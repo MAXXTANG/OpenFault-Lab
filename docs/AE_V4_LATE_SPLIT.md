@@ -44,3 +44,5 @@ on small margins. An actual fault with a similar decay could also be
 downgraded. Keep A on the next authorized board run. Compare this
 candidate offline on an unseen job with independent phase timestamps
 before deciding whether to promote it. No new model weights.
+
+[Aggregate replay results](results/late-split.json) exclude private journals.

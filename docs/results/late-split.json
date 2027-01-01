@@ -1,0 +1,143 @@
+{
+  "cases": {
+    "A-01": {
+      "windows": 170687,
+      "running": 163292,
+      "normal_running": 163251,
+      "alert_windows": 41,
+      "episodes": 1,
+      "cooldown": 0,
+      "intervals": [
+        [
+          7842,
+          62919,
+          "running",
+          "normal"
+        ],
+        [
+          62920,
+          62960,
+          "running",
+          "anomaly"
+        ],
+        [
+          62961,
+          171133,
+          "running",
+          "normal"
+        ]
+      ]
+    },
+    "A-02": {
+      "windows": 83483,
+      "running": 77064,
+      "normal_running": 76356,
+      "alert_windows": 708,
+      "episodes": 1,
+      "cooldown": 0,
+      "intervals": [
+        [
+          181103,
+          257458,
+          "running",
+          "normal"
+        ],
+        [
+          257459,
+          258166,
+          "running",
+          "anomaly"
+        ],
+        [
+          258167,
+          262957,
+          "idle",
+          "normal"
+        ]
+      ]
+    },
+    "late-01": {
+      "windows": 170687,
+      "running": 163292,
+      "normal_running": 163251,
+      "alert_windows": 41,
+      "episodes": 1,
+      "cooldown": 0,
+      "intervals": [
+        [
+          7842,
+          62919,
+          "running",
+          "normal"
+        ],
+        [
+          62920,
+          62960,
+          "running",
+          "anomaly"
+        ],
+        [
+          62961,
+          171133,
+          "running",
+          "normal"
+        ]
+      ]
+    },
+    "late-02": {
+      "windows": 83483,
+      "running": 76460,
+      "normal_running": 76356,
+      "alert_windows": 104,
+      "episodes": 1,
+      "cooldown": 604,
+      "intervals": [
+        [
+          181103,
+          257458,
+          "running",
+          "normal"
+        ],
+        [
+          257459,
+          257562,
+          "running",
+          "anomaly"
+        ],
+        [
+          257563,
+          258166,
+          "cooldown",
+          "calibrating"
+        ],
+        [
+          258167,
+          262957,
+          "idle",
+          "normal"
+        ]
+      ]
+    }
+  },
+  "changed": 604,
+  "failures": [],
+  "legacy_groups": {
+    "attachments": {
+      "cases": 13,
+      "windows": 116484,
+      "armed_cases": 3,
+      "running": 98628,
+      "alerts": 0,
+      "blue": 17786
+    },
+    "restarts": {
+      "cases": 15,
+      "windows": 70110,
+      "armed_cases": 15,
+      "running": 54408,
+      "alerts": 0,
+      "blue": 15702
+    }
+  },
+  "january_summary_matches": "dataset/p1s-20270101/expected-v4.json"
+}
