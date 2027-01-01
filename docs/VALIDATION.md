@@ -1,5 +1,13 @@
 # Validation status
 
+## ae_v4 A · STM32 SRAM integration, January 1, 2027
+
+[Build commands, image checks, replay and acceptance plan](AE_V4_STM32.md).
+Base 56dedd2. Three ARM builds linked with GNU 14.3.1. USB-only and
+USB + BLE A, plus D with BLE, passed static SRAM checks. Debug and
+ASan/UBSan passed 37/37 each after fixing a host schema check.
+Both January summaries matched byte for byte. No device access.
+
 ## ae_v4 A · offline only, January 1, 2027
 
 [Policy, matched traces, controls and limitations](AE_V4_OFFLINE.md).

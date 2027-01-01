@@ -20,6 +20,10 @@ static of_band_fit band_fit;
 #ifdef OF_AE_V3
 #include "of_phase_profiles.h"
 static of_phase_detector phase_detector;
+#ifdef OF_AE_V4
+#include "temporal.h"
+static of_temporal temporal;
+#endif
 static of_state phase_led = OF_CALIBRATING;
 #endif
 #else
@@ -153,7 +157,9 @@ int main(void)
 #endif
     (void)snprintf(line, sizeof(line),
         "{\"type\":\"boot\",\"v\":2,\"target\":\"NUCLEO-C5A3ZG\",\"mode\":\"%s\","
-#ifdef OF_AE_V3
+#ifdef OF_AE_V4
+        "\"decision\":\"ae_v4\",\"revision\":\"A\","
+#elif defined(OF_AE_V3)
         "\"decision\":\"ae_v3\","
 #ifdef OF_AE_V3_D
         "\"revision\":\"D\","
@@ -206,6 +212,9 @@ int main(void)
             if (!of_model_led_reset(&detector, &band_fit, &of_local_model, sample_rate)) fail("model_config");
 #ifdef OF_AE_V3
             of_phase_reset(&phase_detector);
+#ifdef OF_AE_V4
+            temporal = (of_temporal){0};
+#endif
             phase_led = OF_CALIBRATING;
 #endif
 #else
@@ -301,10 +310,13 @@ int main(void)
         if (!of_phase_step(&phase_detector, of_profiles, sizeof(of_profiles)/sizeof(of_profiles[0]),
                            &of_local_model, of_training_median, &band_fit, &f, &boot_result, &d))
             fail("phase_step");
+        of_phase display = phase_detector.signal_lost ? OF_PHASE_SIGNAL : phase_detector.phase;
+#ifdef OF_AE_V4
+        display = of_temporal_step(&temporal, &f, display, &d);
+#endif
         phase_led = d.state;
 #ifdef OF_PROTEUS_IV
-        ble_uart_publish(seq, &f, phase_detector.signal_lost ? OF_PHASE_SIGNAL : phase_detector.phase,
-                         d, &detector);
+        ble_uart_publish(seq, &f, display, d, &detector);
 #endif
 #endif
 #else
@@ -330,7 +342,7 @@ int main(void)
         if (!of_format_event_v2(line, sizeof(line), seq++, HAL_GetTick(), source,
                                 sample_rate, overruns, &f, &d, &detector)) fail("telemetry_format");
 #ifdef OF_AE_V3
-        if (!of_phase_append(line, sizeof(line), &phase_detector, &boot_result)) fail("phase_format");
+        if (!of_phase_append_status(line, sizeof(line), display, &boot_result)) fail("phase_format");
 #endif
 #ifdef OF_SHADOW_REPORT
         uint32_t tx_start = now_us();

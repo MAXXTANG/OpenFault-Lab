@@ -60,7 +60,7 @@ class BandReplay:
         self.max_error = 0.
         self.auto = False
         self.policy = None
-        self.revision_c = False
+        self.delayed_retry = False
         self.retries = 0
         self.decisions = self.alarms = self.recoveries = self.summaries = 0
         self.max_decision_error = 0.
@@ -133,7 +133,7 @@ class BandReplay:
                 center = [median(c)/100 for c in zip(*self.collection)]
                 means = [m + x - ref for m, x, ref in zip(self.model["mean"], center, self.medians)]
                 self.adjusted = dict(self.model, mean=means)
-                if self.policy in ("ae_v2", "ae_v3"):
+                if self.policy in ("ae_v2", "ae_v3", "ae_v4"):
                     self.adjusted, self.centers = v2_fit(self.adjusted, self.collection)
                 self.phase = "ready"
         elif self.phase == "ready" and usable and event["seq"] % 64 == 31:
@@ -143,17 +143,18 @@ class BandReplay:
     def consume(self, kind, event):
         if kind == "boot":
             self.policy = event.get("decision")
-            self.revision_c = self.policy == "ae_v3" and event.get("revision") == "C"
-            self.auto = self.policy in ("ae_v1", "ae_v2", "ae_v3")
+            self.delayed_retry = (self.policy == "ae_v4" or
+                               (self.policy == "ae_v3" and event.get("revision") in ("C", "D")))
+            self.auto = self.policy in ("ae_v1", "ae_v2", "ae_v3", "ae_v4")
             if self.auto and (event["enter_milli"], event["exit_milli"], event["enter_windows"],
                               event["exit_windows"]) != (3000, 1500, 3, 8):
                 self.issues.add("decision_threshold_mismatch")
         if kind in ("boot", "calibration_reset"):
             if event.get("reason") == "auto_retry":
                 self.retries += 1
-                delayed = (self.retries == 3 and self.revision_c and
+                delayed = (self.retries == 3 and self.delayed_retry and
                            self.failure_reason == "unstable_baseline")
-                if (self.policy not in ("ae_v2", "ae_v3") or self.phase != "rejected" or
+                if (self.policy not in ("ae_v2", "ae_v3", "ae_v4") or self.phase != "rejected" or
                         not self.confirmed or self.age != (3691 if delayed else 492) or
                         (self.retries > 2 and not delayed)):
                     self.issues.add("unexpected_auto_retry")
@@ -167,11 +168,11 @@ class BandReplay:
             self.confirmed = True
             self.failure_reason = event.get("reason")
             self.summaries += 1
-            if ("fit_high" in event) != (self.policy in ("ae_v2", "ae_v3")):
+            if ("fit_high" in event) != (self.policy in ("ae_v2", "ae_v3", "ae_v4")):
                 self.issues.add("reference_schema_mismatch")
             if on_time and self.phase == "ready":
                 diagnostic = reference_diagnostic(self.adjusted, self.collection, self.centers, self.model)
-                if self.policy in ("ae_v2", "ae_v3"):
+                if self.policy in ("ae_v2", "ae_v3", "ae_v4"):
                     if (event.get("fit_high") != diagnostic["at_or_above_entry"] or
                             event.get("hf_comp") != bool(self.centers)):
                         self.issues.add("reference_mismatch")
@@ -187,9 +188,9 @@ class BandReplay:
             self.last_mse = None
             self.rejected += int(not event["valid"])
         elif kind == "features":
-            if (self.policy == "ae_v3") != ("phase" in event):
+            if (self.policy in ("ae_v3", "ae_v4")) != ("phase" in event):
                 self.issues.add("phase_schema_mismatch")
-            if self.policy == "ae_v3" and "phase" in event:
+            if self.policy in ("ae_v3", "ae_v4") and "phase" in event:
                 # Independent v2 replay checks the frozen boot reference.
                 # The C phase replay checks the LED and operating score.
                 event = dict(event, state=event["base_state"], score_milli=event["base_milli"])
@@ -222,7 +223,7 @@ class BandReplay:
             if not self.confirmed or not self.decisions:
                 self.issues.add("auto_fit_incomplete")
             extra["reference_checks"] = self.reference_checks
-            if self.policy == "ae_v3":
+            if self.policy in ("ae_v3", "ae_v4"):
                 extra["decision_scope"] = "boot_reference_only"
             extra["decision"] = dict(policy=self.policy, summaries=self.summaries, checked=self.decisions,
                                      entries=self.alarms, recoveries=self.recoveries,

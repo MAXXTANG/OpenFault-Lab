@@ -51,6 +51,13 @@ class Audit(unittest.TestCase):
         self.assertEqual(check([health])["confirmation_delta"], 0)
         with self.assertRaisesRegex(ValueError, "revision"):
             audit(map(json.dumps, usb+[health]), map(json.dumps, rows), from_boot=True, revision_c=True)
+        v4 = [dict(boot, decision="ae_v4", revision="A"), usb[1], health]
+        self.assertTrue(audit(map(json.dumps, v4), map(json.dumps, rows),
+                              from_boot=True, v4=True)["contiguous_match"])
+        with self.assertRaises(ValueError):
+            audit(map(json.dumps, v4), map(json.dumps, rows), from_boot=True, revision_d=True)
+        with self.assertRaises(ValueError):
+            audit(map(json.dumps, v4), map(json.dumps, rows), v4=True)
         candidate = [dict(boot, revision="C"), usb[1], health]
         result = audit(map(json.dumps, candidate), map(json.dumps, rows), from_boot=True, revision_c=True)
         self.assertTrue(result["contiguous_match"])

@@ -165,7 +165,7 @@ class LiveSession:
                 # Replaying a raw session's JSON journal never opens or plays its WAV.
                 kind = validate(event, self.source, allow_raw=self.external_writer or self.replay)
                 if (self.latest_boot and kind == "features" and
-                        (self.latest_boot.get("decision") == "ae_v3") != ("phase" in event)):
+                        (self.latest_boot.get("decision") in ("ae_v3", "ae_v4")) != ("phase" in event)):
                     raise ValueError("Boot and feature phase policy differ")
                 if ("printer_model" in self.metadata and kind in ("features", "boot") and
                         (event.get("v") != 2 or event.get("raw_capture", False))):

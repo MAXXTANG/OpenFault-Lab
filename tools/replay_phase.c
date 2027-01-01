@@ -54,16 +54,12 @@ int main(void)
             !of_phase_step(&phase, of_profiles, sizeof(of_profiles)/sizeof(of_profiles[0]),
                            &of_local_model, of_training_median, &base, &f, &boot, &result)) return 3;
         if (failed && since_failure < UINT32_MAX) ++since_failure;
+        of_phase display = phase.signal_lost ? OF_PHASE_SIGNAL : phase.phase;
 #ifdef OF_AE_V4
-        of_phase original = phase.phase;
-        if (phase.signal_lost) temporal = (of_temporal){0};
-        else phase.phase = of_temporal_step(&temporal, &f, original, &result);
+        display = of_temporal_step(&temporal, &f, display, &result);
 #endif
         if (!of_format_event_v2(line, sizeof(line), seq, ms, 1, 15957, 0, &f, &result, &detector)
-            || !of_phase_append(line, sizeof(line), &phase, &boot)) return 4;
-#ifdef OF_AE_V4
-        phase.phase = original;
-#endif
+            || !of_phase_append_status(line, sizeof(line), display, &boot)) return 4;
         if (fputs(line, stdout) == EOF) return 5;
     }
 }

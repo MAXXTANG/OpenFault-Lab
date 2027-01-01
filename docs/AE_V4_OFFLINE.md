@@ -3,7 +3,7 @@
 The native replay uses D's fixed model, startup, learning and independent
 holdout. A 124-byte host-side C state tracks changes after D arms. It
 uses no job metadata, temperatures, elapsed job time or future samples.
-There is no STM32 build switch, new board tag or BLE protocol change.
+This checkpoint predates the [STM32 SRAM integration](AE_V4_STM32.md).
 
 ## Decision contract
 

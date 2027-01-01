@@ -115,6 +115,21 @@ class PhaseReplay(unittest.TestCase):
             validate(dict(boot, revision="E"), "microphone")
         with self.assertRaisesRegex(ValueError, "revision"):
             run(exe, self.journal, self.root/"wrong-d", verify=True, revision_d=True)
+        for bad in (dict(boot, decision="ae_v4"), dict(boot, revision="A"),
+                    dict(boot, decision="ae_v4", revision="D")):
+            with self.assertRaises(ValueError):
+                validate(bad, "microphone")
+        with self.assertRaises(ValueError):
+            run(exe, self.journal, self.root/"wrong-v4", verify=True, v4=True)
+        v4dir = self.root/"v4"
+        v4dir.mkdir()
+        v4exe = compile_replay(v4dir, weights, self.out/"profiles.h", CC, v4=True)
+        run(v4exe, self.journal, v4dir/"pred")
+        rows = [dict(frame, **json.loads(line)) for frame, line in
+                zip(frames, (v4dir/"pred").read_text().splitlines(), strict=True)]
+        write(v4dir/"journal", [dict(boot, decision="ae_v4", revision="A")]+rows)
+        self.assertEqual(run(v4exe, v4dir/"journal", v4dir/"check", verify=True,
+                             v4=True)["mode"], "check_ae_v4")
         checked = run(exe, self.journal, self.root/"checked", verify=True)
         self.assertEqual(checked["states"], res["states"])
         self.assertEqual(checked["comparison"], c)

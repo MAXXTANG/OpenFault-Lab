@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare one Mac BLE trial against an overlapping, continuous ae_v3 USB journal (MIT)."""
+"""Compare one Mac BLE trial against an overlapping, continuous acoustic phase USB journal (MIT)."""
 import argparse
 from datetime import datetime
 import json
@@ -11,7 +11,7 @@ from openfault.events import unwrap
 
 def same(usb, ble):
     if "phase" not in usb or usb["cal_target"] != 436:
-        raise ValueError("Need ae_v3 USB telemetry")
+        raise ValueError("Need acoustic phase USB telemetry")
     return (ble["phase"] == usb["phase"] and ble["state"] == usb["state"]
             and ble["score_milli"] == min(65535, usb["score_milli"])
             and ble["boot_cal_pct"] == usb["cal_seen"]*100//436
@@ -47,8 +47,8 @@ def align_boot(reference, event, last, last_time):
     raise ValueError("BLE outside USB reference")
 
 
-def audit(usb, wireless, from_boot=False, revision_c=False, revision_d=False):
-    if (revision_c or revision_d) and not from_boot:
+def audit(usb, wireless, from_boot=False, revision_c=False, revision_d=False, v4=False):
+    if (revision_c or revision_d or v4) and not from_boot:
         raise ValueError("Revision check requires USB from boot")
     reference = {}
     health = {}
@@ -61,14 +61,14 @@ def audit(usb, wireless, from_boot=False, revision_c=False, revision_d=False):
                     health.clear()
                     health.update(item)
                 yield line
-        stream = records(observe(), verify=True, revision_c=revision_c, revision_d=revision_d)
+        stream = records(observe(), verify=True, revision_c=revision_c, revision_d=revision_d, v4=v4)
     else:
         for row, _ in records(usb, verify=False):
             seq = row["seq"] & 65535
             if seq in reference:
                 raise ValueError("Ambiguous sequence. Use --from-boot for a qualified long trial.")
             if "phase" not in row:
-                raise ValueError("Need ae_v3 USB telemetry")
+                raise ValueError("Need acoustic phase USB telemetry")
             reference[seq] = row
     first = last = summary = None
     count = mismatches = losses = subscriptions = interruptions = 0
@@ -131,10 +131,11 @@ if __name__ == "__main__":
     revisions = parser.add_mutually_exclusive_group()
     revisions.add_argument("--revision-c", action="store_true", help="Require the C boot tag with --from-boot")
     revisions.add_argument("--revision-d", action="store_true", help="Require the D boot tag with --from-boot")
+    revisions.add_argument("--v4", action="store_true", help="Require ae_v4 A with --from-boot")
     args = parser.parse_args()
-    if (args.revision_c or args.revision_d) and not args.from_boot:
-        parser.error("Revision C/D requires --from-boot")
+    if (args.revision_c or args.revision_d or args.v4) and not args.from_boot:
+        parser.error("Revision selection requires --from-boot")
     with args.usb.open() as u, args.ble.open() as b:
-        result = audit(u, b, args.from_boot, args.revision_c, args.revision_d)
+        result = audit(u, b, args.from_boot, args.revision_c, args.revision_d, args.v4)
     print(json.dumps(result))
     raise SystemExit(0 if result["contiguous_match"] else 1)

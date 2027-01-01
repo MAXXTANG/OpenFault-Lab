@@ -4,9 +4,16 @@ OpenFault Lab learns the sound of one repeatable operating phase and flags chang
 
 **[Start with the P1S placement and calibration guide](docs/P1S_QUICKSTART.md)** · [Six-wire pinout](docs/ACOUSTIC_MVP.md#wiring) · [Validation evidence](docs/VALIDATION.md)
 
-## ae_v3 C checkpoint · January 1, 2027
+## ae_v4 A · STM32 SRAM candidate
 
-**One SRAM bench run passed capture and replay checks. A complete P1S print remains untested on C.** The optional Proteus-IV carries summaries to the Mac. USB remains the reference. B is the default policy. Use [the revision C flag](docs/AE_V3.md#experimental-revision-c) for the candidate.
+[Build and validation](docs/AE_V4_STM32.md) · [Offline evidence](docs/AE_V4_OFFLINE.md).
+USB and optional BLE builds linked. Hardware acceptance is pending.
+The two January jobs are development data. A cooldown means unresolved
+sound change and does not establish successful completion.
+
+## Earlier ae_v3 C checkpoint · January 1, 2027
+
+**One SRAM bench run passed capture and replay checks. At this checkpoint a complete P1S print was still pending.** The optional Proteus-IV carries summaries to the Mac. USB remains the reference. B is the default policy. Use [the revision C flag](docs/AE_V3.md#experimental-revision-c) for the candidate.
 
 | Evidence | Result | Unresolved |
 | --- | --- | --- |

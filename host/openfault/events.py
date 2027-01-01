@@ -33,13 +33,14 @@ def validate(event, source, allow_raw=False):
         kind = event["type"]
         if kind == "boot" and event.get("v") == 2:
             fields = set(event)
-            if "revision" in fields:
-                if event.get("decision") != "ae_v3" or event["revision"] not in ("C", "D"):
+            if "revision" in fields or event.get("decision") == "ae_v4":
+                if (event.get("decision"), event.get("revision")) not in (
+                        ("ae_v3", "C"), ("ae_v3", "D"), ("ae_v4", "A")):
                     raise ValueError("Invalid phase revision")
                 fields.remove("revision")
             if fields not in (BOOT_V2, BOOT_V2 | {"decision"}) or type(event["v"]) is not int:
                 raise ValueError("Invalid v2 boot fields")
-            if "decision" in event and (event["decision"] not in ("ae_v1", "ae_v2", "ae_v3") or source != "microphone" or
+            if "decision" in event and (event["decision"] not in ("ae_v1", "ae_v2", "ae_v3", "ae_v4") or source != "microphone" or
                                         event["raw_capture"] or event["sample_rate"] != 15957 or
                                         event["baud"] != 230400):
                 raise ValueError("Unexpected model decision configuration")
@@ -149,7 +150,7 @@ def validate(event, source, allow_raw=False):
                 or (phase in ("idle", "running", "signal_loss")) == (event["state"] == "calibrating")
                 or (event["state"] == "calibrating" and event["score_milli"] != 0)
                 or (phase == "signal_loss" and (event["state"] != "anomaly" or event["score_milli"] != 3000))):
-            raise ValueError("Invalid ae_v3 phase or baseline diagnostic")
+            raise ValueError("Invalid acoustic phase or baseline diagnostic")
     elif set(event) != (FIELDS if version == 1 else FIELDS_V2):
         raise ValueError("Telemetry fields differ from schema; raw/extra fields are not accepted")
     if event["state"] not in ("calibrating", "normal", "anomaly"):

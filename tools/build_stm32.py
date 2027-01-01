@@ -29,7 +29,10 @@ def main():
     revisions = parser.add_mutually_exclusive_group()
     revisions.add_argument("--revision-c", action="store_true", help="Experimental ae_v3 C in SRAM only")
     revisions.add_argument("--revision-d", action="store_true", help="Experimental ae_v3 D in SRAM only")
+    revisions.add_argument("--v4", action="store_true", help="ae_v4 A, SRAM only")
     args = parser.parse_args()
+    if args.v4 and not (args.ram and args.ae_v3 and args.microphone and not args.raw_capture):
+        parser.error("--v4 requires --ram --microphone --ae-v3 without raw capture")
     if (args.revision_c or args.revision_d) and not (args.ram and args.ae_v3):
         parser.error("Revision C/D requires --ram and --ae-v3")
     if args.proteus_iv and not (args.ram and args.ae_v3):
@@ -61,6 +64,7 @@ def main():
                "-DOF_BAND_FIT="+("ON" if args.band_fit else "OFF"),
                "-DOF_MODEL_LED="+("ON" if args.model_led else "OFF"),
                "-DOF_PROTEUS_IV="+("ON" if args.proteus_iv else "OFF"),
+               "-DOF_AE_V4="+("ON" if args.v4 else "OFF"),
                "-DOF_AE_V3_D="+("ON" if args.revision_d else "OFF"),
                "-DOF_AE_V3_C="+("ON" if args.revision_c else "OFF"),
                "-DOF_AE_V2="+("ON" if args.ae_v2 else "OFF"),

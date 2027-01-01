@@ -433,10 +433,15 @@ const char *of_phase_name(of_phase phase)
 
 int of_phase_append(char *line, size_t cap, const of_phase_detector *p, const of_detection *base)
 {
+    return p && of_phase_append_status(line, cap, p->signal_lost ? OF_PHASE_SIGNAL : p->phase, base);
+}
+
+int of_phase_append_status(char *line, size_t cap, of_phase phase, const of_detection *base)
+{
     const char *states[] = {"calibrating", "normal", "anomaly"};
-    if (!p || !line || !cap || !base || (unsigned)base->state > (unsigned)OF_ANOMALY ||
+    if (!line || !cap || !base || (unsigned)base->state > (unsigned)OF_ANOMALY ||
         !isfinite(base->score) || base->score < 0.f || base->score > 1000000.f) return 0;
-    const char *name = of_phase_name(p->signal_lost ? OF_PHASE_SIGNAL : p->phase);
+    const char *name = of_phase_name(phase);
     const char *end = memchr(line, 0, cap);
     if (!name || !end || end-line < 2 || end[-2] != '}' || end[-1] != '\n') return 0;
     size_t at = (size_t)(end-line)-2U;

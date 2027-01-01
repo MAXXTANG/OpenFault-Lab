@@ -4,7 +4,7 @@
 
 #include "phase.h"
 
-/* Native replay candidate. Reset alongside the underlying D policy. */
+/* SRAM and replay observer. Reset alongside the underlying D policy. */
 typedef struct {
     float level, band[OF_BANDS];
     uint32_t rise[OF_BANDS], split_drop;

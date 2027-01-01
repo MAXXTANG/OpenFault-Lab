@@ -44,5 +44,6 @@ int of_phase_step(of_phase_detector *p, const of_profile *profiles, size_t count
                   const of_band_fit *boot_fit, const of_features *f,
                   const of_detection *boot_result, of_detection *out);
 const char *of_phase_name(of_phase phase);
+int of_phase_append_status(char *line, size_t cap, of_phase phase, const of_detection *base);
 int of_phase_append(char *line, size_t cap, const of_phase_detector *p, const of_detection *boot_result);
 #endif

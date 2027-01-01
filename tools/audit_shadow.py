@@ -65,9 +65,9 @@ def audit(lines, model, min_seconds=600, *, session=None, check_link=False, band
         if e.get("overruns") or kind == "error":
             issues.add("capture_error")
         if kind == "boot":
-            if e.get("decision") in ("ae_v1", "ae_v2", "ae_v3") and not fit:
+            if e.get("decision") in ("ae_v1", "ae_v2", "ae_v3", "ae_v4") and not fit:
                 issues.add("fit_reference_required")
-            if e.get("decision") == "ae_v3":
+            if e.get("decision") in ("ae_v3", "ae_v4"):
                 issues.add("phase_replay_required")
             if features or stream.boots:
                 issues.add("reboot")
