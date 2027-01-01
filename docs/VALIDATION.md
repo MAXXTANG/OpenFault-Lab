@@ -1,5 +1,26 @@
 # Validation status
 
+## Late split review · January 1, 2027
+
+[Findings, parameter sensitivity and limits](AE_V4_LATE_SPLIT.md).
+Base c88141d, Python 3.12.8 and CMake 4.1.2, host only.
+Ran the following with the existing Debug and ASan/UBSan configurations.
+
+```sh
+python3 tools/late_split_review.py --input outputs/m10_p1s_01 --manifest outputs/m5_run_01/final/suite.json --out outputs/m16/review
+python3 tools/v4_regression.py --late-split --out outputs/m16/jan
+cmp dataset/p1s-20270101/expected-v4.json outputs/m16/jan/summary.json
+for t in host san; do
+  cmake --build build/v4-$t -j3
+  ctest --test-dir build/v4-$t -j3 --output-on-failure
+done
+```
+
+Both suites passed 38/38. January summaries matched exactly, including
+the interrupted job and synthetic controls. All 28 private legacy cases
+passed. Two older segments retained 41 and 104 red windows respectively.
+The offline flag is absent from the STM32 build. No board access.
+
 ## ae_v4 A · STM32 SRAM integration, January 1, 2027
 
 [Build commands, image checks, replay and acceptance plan](AE_V4_STM32.md).

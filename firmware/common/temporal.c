@@ -58,6 +58,9 @@ of_phase of_temporal_step(of_temporal *s, const of_features *f, of_phase phase,
 
     if (!alarm) {
         s->age = s->contrary = s->quiet = s->blocked = 0;
+#ifdef OF_OFFLINE_LATE_SPLIT
+        s->pending = 0;
+#endif
         if (!narrow) learn(s, f);
     }
     if (narrow) {
@@ -69,7 +72,16 @@ of_phase of_temporal_step(of_temporal *s, const of_features *f, of_phase phase,
 
     /* Only a new alarm may become an unconfirmed finishing transition.
        A broad, simultaneous collapse remains an unexplained stop. */
-    if (!s->age && votes(s->split_drop & 0xffffffU) < 12U) s->blocked = 1;
+    if (!s->age && votes(s->split_drop & 0xffffffU) < 12U) {
+#ifdef OF_OFFLINE_LATE_SPLIT
+        /* Keep red while testing a weak, high-band-led onset. */
+        if (falling >= 5U && high >= 8.f && high - low >= 6.f &&
+            drop >= 0.f && drop < 10.f && !rising)
+            s->pending = 1;
+        else
+#endif
+            s->blocked = 1;
+    }
     if (s->blocked) return phase;
     ++s->age;
     /* Require about one second of quiet evidence in the first six
@@ -77,10 +89,26 @@ of_phase of_temporal_step(of_temporal *s, const of_features *f, of_phase phase,
        resolution by D, restores the alarm for the rest of this episode. */
     if (drop >= 9.f && high >= 7.f) ++s->quiet;
     s->contrary = rising || drop < 2.f || high < 3.f ? s->contrary + 1U : 0U;
-    if (s->contrary >= 32U || (s->quiet < 16U && s->age >= 94U) || s->age >= 935U) {
+    unsigned quiet_deadline = 94U;
+#ifdef OF_OFFLINE_LATE_SPLIT
+    if (s->pending > 1U) quiet_deadline += s->pending;
+#endif
+    if (s->contrary >= 32U || (s->quiet < 16U && s->age >= quiet_deadline) || s->age >= 935U) {
         s->blocked = 1;
         return phase;
     }
+#ifdef OF_OFFLINE_LATE_SPLIT
+    if (s->pending == 1U) {
+        /* Require twelve consecutive split windows within 1.54 s.
+           Measure quiet only after confirmation. Keep the overall cap. */
+        if (rising || s->age > 24U) s->blocked = 1;
+        if (s->blocked || s->age < 12U || (s->split_drop & 0xfffU) != 0xfffU)
+            return phase;
+        s->pending = s->age;
+        s->quiet = 0;
+    }
+    if (s->pending > 1U && s->quiet < 16U) return phase;
+#endif
     *out = (of_detection){OF_CALIBRATING, 0.f};
     return OF_PHASE_COOLDOWN;
 }

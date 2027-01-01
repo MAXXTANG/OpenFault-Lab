@@ -75,6 +75,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--cc", default="cc")
+    parser.add_argument("--late-split", action="store_true", help="Experimental offline v4 only")
     args = parser.parse_args()
     for line in (DATA / "SHA256SUMS").read_text().splitlines():
         digest, name = line.split()
@@ -94,7 +95,8 @@ def main():
             jobs.append(name)
         for revision in ("D", "v4"):
             exe = compile_replay(root, DATA / "weights.h", DATA / "profiles.h", args.cc,
-                                 revision_d=True, v4=revision == "v4")
+                                 revision_d=True, v4=revision == "v4",
+                                 late_split=args.late_split and revision == "v4")
             for job in jobs:
                 key = f"{revision}-{job}"
                 result = summary(exe, root / job, args.out / (key + ".jsonl"))

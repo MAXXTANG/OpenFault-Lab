@@ -15,7 +15,10 @@ sys.path.insert(0, str(ROOT / "host"))
 from openfault.events import unwrap, validate
 
 
-def compile_replay(folder, weights, profiles, cc="cc", revision_c=False, revision_d=False, v4=False):
+def compile_replay(folder, weights, profiles, cc="cc", revision_c=False, revision_d=False, v4=False,
+                   *, late_split=False):
+    if late_split and not v4:
+        raise ValueError("Late split requires v4")
     revision_d = revision_d or v4
     core = ROOT / "firmware/common"
     exe = folder / "phase_replay"
@@ -25,6 +28,7 @@ def compile_replay(folder, weights, profiles, cc="cc", revision_c=False, revisio
     if v4:
         files.append("temporal")
     subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Wconversion", "-Werror",
+                    *(["-DOF_OFFLINE_LATE_SPLIT=1"] if late_split else []),
                     *(["-DOF_AE_V4=1"] if v4 else []),
                     *(["-DOF_AE_V3_C=1"] if revision_c or revision_d else []),
                     *(["-DOF_AE_V3_D=1"] if revision_d else []),

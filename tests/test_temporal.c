@@ -63,6 +63,30 @@ int main(void)
     s = pending;
     CHECK(of_temporal_step(&s, &run, OF_PHASE_SIGNAL, &out) == OF_PHASE_SIGNAL);
     CHECK(out.state == OF_ANOMALY && !s.warm && !s.age);
+#ifdef OF_OFFLINE_LATE_SPLIT
+    stop.clipped_samples = 0;
+    s = warm;
+    CHECK(feed(split, 11, 1) == OF_PHASE_RUN && out.state == OF_ANOMALY);
+    CHECK(feed(split, 1, 1) == OF_PHASE_RUN && out.state == OF_ANOMALY);
+    of_temporal late = s;
+    CHECK(feed(stop, 15, 1) == OF_PHASE_RUN && out.state == OF_ANOMALY);
+    CHECK(feed(stop, 1, 1) == OF_PHASE_COOLDOWN);
+    CHECK(feed(tone, 24, 1) == OF_PHASE_RUN && out.state == OF_ANOMALY);
+    s = late;
+    CHECK(feed(split, 94, 1) == OF_PHASE_RUN && s.blocked);
+    CHECK(feed(stop, 32, 1) == OF_PHASE_RUN && out.state == OF_ANOMALY);
+    s = warm;
+    feed(split, 1, 1);
+    feed(stop, 24, 1);
+    CHECK(feed(split, 12, 1) == OF_PHASE_RUN && s.blocked);
+    s = warm;
+    feed(split, 2, 1);
+    feed(tone, 1, 1);
+    CHECK(feed(split, 12, 1) == OF_PHASE_RUN && s.blocked);
+    s = late;
+    feed(run, 1, 0);
+    CHECK(!s.pending && !s.age && !s.blocked);
+#endif
     printf("Temporal state: %zu bytes\n", sizeof s);
     return 0;
 }

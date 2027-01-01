@@ -9,6 +9,9 @@ typedef struct {
     float level, band[OF_BANDS];
     uint32_t rise[OF_BANDS], split_drop;
     unsigned warm, age, contrary, quiet, blocked;
+#ifdef OF_OFFLINE_LATE_SPLIT
+    unsigned pending;
+#endif
 } of_temporal;
 
 /* The input is D's decision. Only the presentation changes, never D's fit. */
