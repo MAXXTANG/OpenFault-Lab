@@ -1,5 +1,98 @@
 # Validation status
 
+## Revision C · completed P1S job with interrupted transport, January 1, 2027
+
+**Operational coverage observed. End-of-job suppression and uninterrupted
+acquisition failed.** Same placement as the interrupted print. One approved
+35,040-byte SRAM load, same bench ELF. Both initial full Flash backups
+matched the reference. Boot reported C at 15,957 Hz. Initial calibration
+passed and idle began at uptime 30.087 s. At 11:03:04 UTC+8, during
+preparation, the serial read failed and the debug connection was lost.
+The attempted cleanup failed at halt. No second load. The original USB
+segment has 3,911 windows. BLE reported 3,889 packets, six beyond USB,
+no gaps or mismatches in the overlap. A short diagnostic read was kept
+separately. Increasing sequence and uptime were consistent with the same
+run. The following measurements use a separate segment from sequence
+4,499, not a stitched capture.
+
+- Studio first showed layer 1 at 11:09:21.399. The board entered running
+  at 11:09:48, then reported 47,198 normal running windows. At 12:00:16.820
+  BLE reported LD2. At 12:00:22 Studio showed 99%, layer 70/70, bed
+  target zero and filament change. The first explicit 100% completion was
+  observed at 12:01:00.585. These are observations, not exact printer
+  transition times. No verified timelapse or physical part inspection.
+- One alert lasted about 99.6 s (1,552 windows). Within five minutes
+  on each side of first observed completion, 682 alert windows preceded
+  it and 870 followed it. Idle returned about 55.8 s after completion,
+  missing the 30 s target. Median level in five-second intervals fell
+  from −51.5 dBFS at 11:59:45 to −65.2 dBFS at 12:00:20 while the
+  median score rose from 0.78 to 4.15. A finishing transition is a
+  plausible explanation. No specific fault was established.
+- No return to alert in the rest of the observation period. Estimated
+  USB times use the median host-clock offset from board uptime. Boundary
+  counts may vary by one window. Running covered 47,880 / 48,296 windows
+  between first observed layer 1 and first observed completion.
+- Python 3.12.8 at checkout `24e0be4`. Private session commands included
+  `python analyze.py final/offline*.jsonl`, `python separate.py final`
+  (independent replay using tools/phase_replay.py without boot verification)
+  and `cmp final/offline_3.0.jsonl final/offline_3.5.jsonl`. From 4,499
+  through 63,106, all 58,608 USB windows were consecutive with no clips
+  or overruns. The second BLE subscription delivered 58,329 packets,
+  28 missing within the subscription, zero mismatches with paired USB.
+  A strict full-session audit cannot pass across the disconnect.
+- Independent 3.0 and 3.5 dB replays on this segment produced identical
+  predictions including 1,527 alert windows. Both started running at
+  10,261 versus 10,208 on device. Replays started from fresh state.
+  Changing the learning limit alone did not address the finishing alert.
+- After the observation interval, the original Flash vector and advancing
+  tick were confirmed. Two initial 1 MiB backups and the final readback
+  matched the reference. No Flash programming occurred.
+
+## Revision C · interrupted P1S job, January 1, 2027
+
+**Incomplete print, failed monitoring coverage.** The operator reported a
+fallen part. Keep this session separate from normal prints and training.
+All times below are UTC+8. The last observed printing status at 10:50:11
+was 85%, layer 225/278. At 10:50:48 the job fields showed N/A, both
+temperature targets were zero and the camera had stopped. No observation
+establishes the fall onset. Never treat this as a completed print.
+
+One SRAM run of the bench ELF from `9ddbad9` (35,040 bytes read back).
+An initial live Flash read returned inconsistent zero-filled regions.
+A segmented live check matched all 1 MiB. Two full halted reads matched
+the reference before loading. USB boot confirmed ae_v3 C at 15,957 Hz.
+No raw audio. Studio and camera observations were intermittent and
+independent of inference. Heat-up, nozzle cleaning, bed rise and leveling
+preceded the first observed printing at 10:32:17 (layer 5). Layer 1
+was not witnessed. The operator also reported fan and AMS sounds.
+
+Boot calibration passed on the first attempt. Normal idle began at
+95.606 s. During printing there were 14 operating fits and zero running
+windows. Diagnostic replay found 12 unstable fits (3.046–3.550 dB)
+and two ambiguous holdouts after 156 windows each. Zero board alarms
+cannot establish either fault sensitivity or a low false alarm rate.
+
+Python 3.12.8, checkout `24e0be4`. Ran both commands in
+[the validation plan](P1S_REVISION_C.md) with the fixed weights and
+profiles. USB replay verified 34,634 contiguous windows, no clips or
+overruns, peak processing 40 ms. One BLE subscription received 34,296
+records, 104 missing within sequences 30–34,429, zero mismatches, module
+confirmation delta +1. Wireless continuity failed. After over five
+minutes of cooling, the receiver exited cleanly, disconnected health
+was observed and the interrupted-job stop handler restored original
+execution. Full Flash readback matched both backups. Vector and tick
+were verified. No Flash writes.
+
+Exploratory host replay varied only the two operating-candidate standard
+deviation limits in model_led.c and phase.c. Boot and holdout were fixed.
+3.25 dB still gave zero coverage. 3.5, 3.75 and 4.0 dB first entered
+running at sequence 16,352 (10:36:30.854). The 3.5 dB variant alerted
+10:50:40.092–10:53:16.863 (2,444 windows), then entered idle. Median
+level fell from about −52 to −66 dBFS across the 5 s bins beginning
+10:50:30 and 10:50:40. Shutdown is a confounder. This is a development
+comparison, not a detected fall. Check 3.5 dB on a separate job before
+considering a firmware change.
+
 ## Full-print preparation, January 1, 2027
 
 The wireless dashboard now shows the model family only. The BLE payload
